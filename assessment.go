@@ -40,7 +40,6 @@ var quizTopics = map[string][3][3]string{
 	"Python": {{"list indexing (index -1 reads the last item of a nonempty list)", "mutable defaults (the same default list is reused across calls)", "generator exhaustion (iterating an exhausted generator again produces no items)"},
 		{"string slicing (the end index is excluded)", "dictionary lookup (dict.get(key, default) returns the default for a missing key)", "context managers (with calls __exit__ when the block ends)"},
 		{"integer division (negative results floor toward negative infinity)", "list comprehensions (the expression before for produces each output item)", "closure late binding (closures over the same loop variable share its final value unless each value is captured separately)"}},
-	"SQL":        {{"WHERE", "LEFT JOIN", "ROW_NUMBER"}, {"ORDER BY", "GROUP BY", "NOT IN with NULL"}, {"SELECT DISTINCT", "HAVING", "correlated subqueries"}},
 	"TypeScript": {{"type annotations", "union narrowing", "conditional types"}, {"optional properties", "generic functions", "discriminated unions"}, {"literal types", "readonly properties", "mapped types"}},
 }
 
@@ -61,6 +60,13 @@ const (
 const assessmentLength = 8
 const assessmentVersion = 2
 
+func assessmentVersionFor(language string) int {
+	if key(language) == "sql" {
+		return 3
+	}
+	return assessmentVersion
+}
+
 type quiz struct {
 	ID, Language                              string
 	Current                                   quizQuestion
@@ -68,6 +74,8 @@ type quiz struct {
 	Stage, Score, Answered                    int
 	PairCorrect, FoundationsCorrect, Level    int
 	IntermediateAnswered, IntermediateCorrect int
+	AdvancedCorrect                           int
+	SQLSeed                                   uint64
 }
 
 func (q quiz) Number() int { return q.Answered + 1 }
@@ -78,6 +86,9 @@ func (q quiz) StageLabel() string {
 }
 
 func (q *quiz) answer(correct bool) (assessmentResult, bool) {
+	if q.Language == "SQL" {
+		return q.answerSQL(correct)
+	}
 	q.Answered++
 	if q.Stage == intermediateQuestion {
 		q.IntermediateAnswered++
@@ -122,12 +133,42 @@ func (q *quiz) answer(correct bool) (assessmentResult, bool) {
 		Level: placementLevels[q.Level], Version: assessmentVersion}, true
 }
 
+func (q *quiz) answerSQL(correct bool) (assessmentResult, bool) {
+	q.Answered++
+	if correct {
+		q.Score++
+		switch q.Stage {
+		case basicQuestion:
+			q.FoundationsCorrect++
+		case intermediateQuestion:
+			q.IntermediateCorrect++
+		case advancedQuestion:
+			q.AdvancedCorrect++
+		}
+	}
+	if q.Answered < assessmentLength {
+		return assessmentResult{}, false
+	}
+	level := "foundations"
+	if q.FoundationsCorrect == 2 || (q.FoundationsCorrect == 1 && q.IntermediateCorrect >= 2) {
+		level = "beginner"
+	}
+	if q.FoundationsCorrect == 2 && q.IntermediateCorrect >= 3 {
+		level = "intermediate"
+		if q.AdvancedCorrect == 2 {
+			level = "advanced"
+		}
+	}
+	return assessmentResult{Score: q.Score, Answered: q.Answered, Level: level, Version: assessmentVersionFor(q.Language)}, true
+}
+
 type quizQuestion struct {
 	Prompt        string `json:"a_question"`
 	Options       []string
 	Correct       int
 	FromAI        bool
 	WrittenAnswer string
+	SQL           *sqlPlacementTask
 }
 
 func (q quizQuestion) grade(formAnswer string) (bool, error) {
@@ -265,6 +306,9 @@ func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	next := quiz{ID: hex.EncodeToString(id[:]), Language: language, TopicSet: a.topicSets[language]}
+	if language == "SQL" {
+		next.SQLSeed = mathrand.Uint64()
+	}
 	if !a.prepareCustomQuestion(w, r, next) {
 		return
 	}
@@ -319,6 +363,13 @@ func (a *app) prepareCustomQuestion(w http.ResponseWriter, r *http.Request, next
 
 // showQuestion requires the app mutex.
 func (a *app) showQuestion(next quiz) {
+	if next.Language == "SQL" {
+		next.Stage = sqlStages[next.Answered]
+		task := sqlTask(next.Answered, next.SQLSeed)
+		next.Current = quizQuestion{Prompt: task.Prompt, SQL: &task}
+		a.quiz = &next
+		return
+	}
 	slot := questionSlot{next.Language, next.Stage}
 	recent := a.recent[next.Language]
 	question, usable := a.readyQuestions[slot]
@@ -365,7 +416,7 @@ func (a *app) showQuestion(next quiz) {
 
 // warmQuestions requires the app mutex and never waits for the model.
 func (a *app) warmQuestions(base quiz, stages ...int) {
-	if os.Getenv("SKILLBRIDGE_LLM_URL") == "" || os.Getenv("SKILLBRIDGE_LLM_MODEL") == "" {
+	if base.Language == "SQL" || os.Getenv("SKILLBRIDGE_LLM_URL") == "" || os.Getenv("SKILLBRIDGE_LLM_MODEL") == "" {
 		return
 	}
 	if a.readyQuestions == nil {
@@ -426,7 +477,20 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 	if question.WrittenAnswer != "" {
 		answer = r.PostFormValue("written_answer")
 	}
-	correct, err := question.grade(answer)
+	var correct bool
+	var err error
+	if question.SQL != nil {
+		a.mu.Unlock()
+		correct = question.SQL.grade(r.Context(), r.PostFormValue("sql_answer"))
+		a.mu.Lock()
+		if a.quiz != quiz {
+			a.mu.Unlock()
+			http.Redirect(w, r, "/#assessment", http.StatusSeeOther)
+			return
+		}
+	} else {
+		correct, err = question.grade(answer)
+	}
 	if err != nil {
 		a.mu.Unlock()
 		http.Error(w, "Select an answer before continuing.", http.StatusBadRequest)
@@ -463,7 +527,7 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 func assessedSkills(results map[string]assessmentResult) map[string]string {
 	skills := make(map[string]string, len(results))
 	for language, result := range results {
-		if result.Version == assessmentVersion {
+		if result.Version == assessmentVersionFor(language) {
 			skills[language] = result.Level
 		}
 	}

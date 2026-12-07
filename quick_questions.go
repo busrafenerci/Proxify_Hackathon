@@ -65,17 +65,6 @@ func practiceExample(language string, stage, n int) (string, int) {
 		default:
 			return fmt.Sprintf("In Python, x = %d, then f = lambda: x, then x += 1. What does f() return?", n), n + 1
 		}
-	case "SQL":
-		switch stage {
-		case basicQuestion:
-			return fmt.Sprintf("A SQL query returns one row with SELECT %d + 2 AS result. What is result?", n), n + 2
-		case confirmBasicQuestion:
-			return fmt.Sprintf("A SQL table has rows with score %d and %d. What score passes WHERE score > %d?", n, n+2, n), n + 2
-		case intermediateQuestion:
-			return fmt.Sprintf("A SQL table has rows with amount %d, %d and NULL. What does SUM(amount) return?", n, n+1), 2*n + 1
-		default:
-			return fmt.Sprintf("A SQL table has values %d, %d and %d. What is DENSE_RANK() OVER (ORDER BY value) for the largest value?", n, n, n+1), 2
-		}
 	default: // JavaScript and TypeScript share these runtime semantics.
 		switch stage {
 		case basicQuestion:

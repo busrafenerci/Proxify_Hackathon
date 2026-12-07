@@ -160,7 +160,7 @@ func (a *app) renderPage(w http.ResponseWriter, r *http.Request, assessmentStatu
 		} else if language := profile.languageName(name); language != "" {
 			name = language
 		}
-		if result.Version != assessmentVersion {
+		if result.Version != assessmentVersionFor(name) {
 			view.Results = append(view.Results, name+" · Retake the updated assessment")
 			continue
 		}

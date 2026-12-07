@@ -40,6 +40,9 @@ fieldset{margin:.8rem 0;border:1px solid var(--line);border-radius:.55rem;paddin
 fieldset label{font-weight:400;margin-top:.35rem}legend{font-weight:650;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
 .assessment{margin-bottom:1rem}.question-options{white-space:pre-wrap}
 .question-input{display:block;margin:.35rem 0;width:100%;padding:.48rem .6rem;border:1px solid var(--input-line);border-radius:.48rem;font:inherit}
+.sql-answer{font-family:ui-monospace,monospace}
+.sql-schema{margin:.6rem 0;font-size:.85rem;overflow-wrap:anywhere}
+.sql-schema summary{cursor:pointer;color:var(--indigo-text);font-weight:650}
 .cv-picker{display:flex;align-items:center;gap:.5rem .65rem;flex-wrap:wrap;margin-top:.55rem}
 .cv-browse{position:relative;display:inline-flex;align-items:center;min-height:2.3rem;padding:.35rem .65rem;border:1px solid #c5c6e6;border-radius:.5rem;color:var(--indigo-text);font-size:.88rem;font-weight:650}
 .cv-browse input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
@@ -196,12 +199,24 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     {{with .Current}}
     <fieldset>
       <legend>{{.Prompt}}</legend>
-      <small>{{if .FromAI}}AI-generated and checked{{else}}Verified language question{{end}}</small>
-      {{if .WrittenAnswer}}
+      {{if .SQL}}
+      <small>{{.SQL.Topic}}</small>
+      <details class="sql-schema" open>
+        <summary>Tables and columns</summary>
+        <code>customers(id, name, region)</code><br>
+        <code>orders(id, customer_id, status, total, placed_on)</code><br>
+        Dates use YYYY-MM-DD. Order totals and customer IDs can be NULL.
+      </details>
+      <label for="sql-answer">Your SQL query</label>
+      <textarea class="question-input sql-answer" id="sql-answer" name="sql_answer" rows="5" maxlength="2000" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="sql-help"></textarea>
+      <small id="sql-help">Use one SQLite SELECT query, optionally with WITH. Leave blank to skip.</small>
+      {{else if .WrittenAnswer}}
+      <small>Verified language question</small>
       <label for="written-answer">Your answer</label>
       <input class="question-input" id="written-answer" name="written_answer" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="written-help">
       <small id="written-help">Separate values with spaces. Leave blank if you’re not sure.</small>
       {{else}}
+      <small>{{if .FromAI}}AI-generated and checked{{else}}Verified language question{{end}}</small>
       {{range $option, $text := .Options}}
       <label class="question-options"><input type="radio" name="answer" value="{{$option}}" required> {{$text}}</label>
       {{end}}

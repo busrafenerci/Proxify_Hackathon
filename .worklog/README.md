@@ -179,3 +179,11 @@
 - **Context** A learner reached intermediate in Go without knowing the language and saw no change in the roadmap. The participant wanted a retake after finishing a path.
 - **Choice** Ask eight questions and require repeated evidence at intermediate difficulty. Use short written answers for Go at higher levels. Refresh the language tasks when the measured level changes. Offer reassessment after completion and use its result to check the learner's level goal.
 - **Why** The test collects evidence at each level. The learning path can support one level of progress or several project milestones while retaining completed work.
+
+### D19. Measure SQL proficiency with query-writing tasks
+
+- **When** Day 4
+- **Area** SQL assessment
+- **Context** Arithmetic and output guessing did not measure the ability to write SQL queries.
+- **Choice** Ask eight increasingly difficult query tasks and compare submitted results on isolated, read-only synthetic SQLite fixtures.
+- **Why** Learners demonstrate filtering, joins, aggregation, subqueries, and window functions by producing the required rows. Equivalent SQL formulations can pass.
