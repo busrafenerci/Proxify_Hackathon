@@ -194,6 +194,7 @@ func (a *app) renderPage(w http.ResponseWriter, r *http.Request, assessmentStatu
 		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	if err := a.page.Execute(w, view); err != nil {
 		log.Print(err)
 	}

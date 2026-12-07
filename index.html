@@ -313,7 +313,7 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     <label for="weekly-minutes">Study minutes per week
       <input type="number" id="weekly-minutes" name="weekly_minutes" value="{{.Schedule.WeeklyMinutes}}" min="15" max="2400" required>
     </label>
-    <button type="submit" class="secondary">Apply schedule</button>
+    <button type="submit" class="secondary" id="apply-schedule">Apply schedule</button>
   </form>
   <p class="schedule-status" id="schedule-link-help">{{if .Schedule.RemainingMinutes}}Apply schedule recalculates the other field using the value you edited last. The estimate spreads study time evenly across the week.{{else}}Finish date and weekly minutes are linked when there is work left to schedule.{{end}}</p>
   <p class="schedule-status" role="status">{{if .ScheduleUpdated}}Schedule updated. {{end}}Weekly budget <strong>{{.Schedule.WeeklyMinutes}} min</strong>{{if .Schedule.WeeklyLoads}} · Week 1 uses <strong>{{index .Schedule.WeeklyLoads 0}} min</strong>{{else}} · No study time left to schedule{{end}}</p>
@@ -413,6 +413,21 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 </main>
 <script>
 const scheduleForm = document.querySelector('#study-schedule');
+const applySchedule = document.querySelector('#apply-schedule');
+// Use an explicit button activation rather than the browser's default submit action.
+applySchedule.type = 'button';
+let applyRequested = false;
+scheduleForm.addEventListener('submit', event => {
+  if (!applyRequested) event.preventDefault();
+});
+applySchedule.addEventListener('click', () => {
+  applyRequested = true;
+  try {
+    scheduleForm.requestSubmit();
+  } finally {
+    applyRequested = false;
+  }
+});
 scheduleForm.elements.target_date.addEventListener('input', () => {
   scheduleForm.elements.schedule_basis.value = 'date';
 });

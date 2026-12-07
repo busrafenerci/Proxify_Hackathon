@@ -219,3 +219,11 @@
 - **Context** The participant wanted both inputs to stay editable without live recalculation until choosing **Apply schedule**.
 - **Choice** Record which field was edited last in the browser. Calculate and save the corresponding values together when the form is submitted.
 - **Why** Learners can enter either value without a second field changing while they type.
+
+### D24. Require explicit activation of Apply schedule
+
+- **When** Day 4
+- **Area** Scheduling
+- **Context** Pressing Enter in a scheduling field could submit the form through the browser's default button behavior.
+- **Choice** Use the button's activation to request submission and verify that Enter on either input keeps the form open. Serve the profile page without caching.
+- **Why** Editing a value and applying the schedule remain distinct actions.
