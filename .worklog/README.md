@@ -147,3 +147,11 @@
 - **Choice** Put an editable target date and weekly study budget above the timeline. Allocate unfinished steps to weeks in roadmap order and flag work beyond the target.
 - **Why** Learners can see the feasibility of a plan while keeping their completed steps and chosen goals.
 - **Commits** `4ca0733`
+
+### D15. Show the shared programming language above both panels
+
+- **When** Day 4
+- **Area** Assessment and learning path
+- **Context** The assessment panel held a setting that also changes the learning path. The CV input displayed browser-localized control text in an English interface.
+- **Choice** Place the language selector above both panels and label its scope. Display English text for the CV control while keeping the native file picker.
+- **Why** Both panels visibly share the active language, and the CV control matches the surrounding interface.

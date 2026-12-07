@@ -15,6 +15,12 @@ h1,h2,h3,p{margin:0 0 .8rem}
 .masthead{background:var(--ink);color:white;padding:1.7rem 1.9rem 1.6rem;border-radius:1.15rem;margin-bottom:1.25rem}
 h1{font-size:clamp(2.2rem,6vw,3.65rem);line-height:1.04;letter-spacing:-.065em;margin-bottom:.5rem}
 .lead{font-size:1rem;color:#e0e1fb;margin:0}
+.learning-context{display:flex;align-items:center;justify-content:space-between;gap:.75rem 1.5rem;flex-wrap:wrap;margin-bottom:1.2rem;padding:.75rem 1.25rem;background:var(--surface);border:1px solid var(--line);border-radius:.8rem;scroll-margin-top:1rem}
+.learning-context p{margin:0;color:var(--muted);font-size:.85rem}
+.learning-context form{display:flex;align-items:center;gap:.55rem .85rem;flex-wrap:wrap}
+.learning-context label{margin:0;white-space:nowrap}
+.learning-context select{width:auto;min-width:10rem}
+.learning-context button{margin:0}
 .layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.65fr);gap:1.2rem;align-items:start}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:1rem;padding:1.25rem}
 label{display:block;font-weight:650;margin-top:.85rem}
@@ -23,6 +29,11 @@ textarea{display:block;margin-top:.3rem;resize:vertical}
 fieldset{margin:.8rem 0;border:1px solid var(--line);border-radius:.55rem;padding:.7rem}
 fieldset label{font-weight:400;margin-top:.35rem}legend{font-weight:650;white-space:pre-wrap}
 .assessment{margin-bottom:1rem}.question-options{white-space:pre-wrap}
+.cv-picker{display:flex;align-items:center;gap:.5rem .65rem;flex-wrap:wrap;margin-top:.55rem}
+.cv-browse{position:relative;display:inline-flex;align-items:center;min-height:2.3rem;padding:.35rem .65rem;border:1px solid #c5c6e6;border-radius:.5rem;color:var(--indigo-text);font-size:.88rem;font-weight:650}
+.cv-browse input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.cv-browse:focus-within{outline:3px solid var(--indigo);outline-offset:3px}
+.cv-filename{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
 button{border:1px solid var(--indigo);border-radius:.53rem;padding:.55rem .9rem;background:var(--indigo);color:white;font:inherit;font-weight:650;cursor:pointer;margin-top:.55rem}
 button.secondary{color:var(--indigo-text);background:var(--surface);border-color:#c5c6e6}
 button:hover{filter:brightness(.94)}:focus-visible{outline:3px solid var(--indigo);outline-offset:3px}
@@ -87,18 +98,23 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 <h1>SkillBridge</h1>
 <p class="lead">Turn your existing skills into a path to your next project.</p>
 </header>
+<section class="learning-context" id="learning-context" aria-label="Learning and assessment language">
+  <form method="post" action="/profile/language">
+    <label for="language">Programming language</label>
+    <select name="language" id="language" aria-describedby="language-help" onchange="this.form.requestSubmit()">
+      {{range .Languages}}<option{{if eq $.Language .}} selected{{end}}>{{.}}</option>{{end}}
+    </select>
+    <noscript><button type="submit">Update language</button></noscript>
+  </form>
+  <p id="language-help">Applies to your assessment and learning path.</p>
+</section>
 <div class="layout">
 <div>
 <section class="panel assessment" id="assessment" aria-labelledby="assessment-title">
   <h2 id="assessment-title">Find your level</h2>
-  <p class="muted">Choose a language. Each answer guides the next question and your starting level.</p>
-  <form method="post" action="/assessment/start" onsubmit="if (event.submitter !== this.querySelector('#switch-language')) { const button = this.querySelector('#start-quiz'); button.disabled = true; button.textContent = 'Preparing first question…'; }">
-    <label for="language">Language</label>
-    <select name="language" id="language" onchange="this.form.requestSubmit(document.querySelector('#switch-language'))">
-      {{range .Languages}}<option{{if eq $.Language .}} selected{{end}}>{{.}}</option>{{end}}
-    </select>
-    <button id="switch-language" formaction="/profile/language" hidden>Update language</button>
-    <noscript><button formaction="/profile/language">Update language</button></noscript>
+  <p class="muted">Each answer guides the next question and your starting level.</p>
+  <form method="post" action="/assessment/start" onsubmit="const button = this.querySelector('#start-quiz'); button.disabled = true; button.textContent = 'Preparing first question…';">
+    <input type="hidden" name="language" value="{{.Language}}">
     <button id="start-quiz">{{if .Quiz}}Generate fresh questions{{else}}Generate questions{{end}}</button>
   </form>
   {{if .AssessmentStatus}}<p role="status">{{.AssessmentStatus}}</p>{{end}}
@@ -133,7 +149,13 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
   <form method="post" action="/profile/cv" enctype="multipart/form-data">
     <label for="cv">Import skills from a CV (optional)</label>
     <small id="cv-help">Text-based PDF or TXT, up to 4 MB. Only detected skill names are saved.</small>
-    <input type="file" id="cv" name="cv" accept=".pdf,.txt" aria-describedby="cv-help" required>
+    <div class="cv-picker">
+      <span class="cv-browse">
+        <span aria-hidden="true">Choose file</span>
+        <input type="file" id="cv" name="cv" accept=".pdf,.txt" aria-describedby="cv-help cv-filename" required>
+      </span>
+      <span class="cv-filename" id="cv-filename" role="status">No file selected</span>
+    </div>
     <button>Find skills in CV</button>
   </form>
   {{if .CVStatus}}<p role="status">{{.CVStatus}}</p>{{end}}
@@ -251,6 +273,11 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 </div>
 </main>
 <script>
+const cvFile = document.querySelector('#cv');
+const cvFilename = document.querySelector('#cv-filename');
+cvFile.addEventListener('change', () => {
+  cvFilename.textContent = cvFile.files[0]?.name ?? 'No file selected';
+});
 const targetPicker = document.querySelector('#target-picker');
 const targetSearch = document.querySelector('#target-search');
 const targetChoices = [...targetPicker.querySelectorAll('.target-choice')];

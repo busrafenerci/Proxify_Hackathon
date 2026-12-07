@@ -250,7 +250,7 @@ func (a *app) switchLanguage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Could not save the selected language.", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/#path-title", http.StatusSeeOther)
+	http.Redirect(w, r, "/#learning-context", http.StatusSeeOther)
 }
 
 func (a *app) complete(w http.ResponseWriter, r *http.Request) {
