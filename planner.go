@@ -19,11 +19,12 @@ type Graph struct {
 }
 
 type Profile struct {
-	Skills     map[string]string
-	Experience string
-	Goal       string
-	Required   []string
-	Done       map[string]bool
+	Skills      map[string]string
+	Assessments map[string]assessmentResult
+	Experience  string
+	Goal        string
+	Required    []string
+	Done        map[string]bool
 }
 
 type Step struct {
@@ -75,7 +76,7 @@ func (g Graph) plan(profile Profile) []Step {
 		}
 		seen[id] = true
 		level := profile.Skills[id]
-		if level == "intermediate" || level == "advanced" {
+		if level == "advanced" {
 			return
 		}
 		if skill, found := g.byName[id]; found {
@@ -100,6 +101,9 @@ func (g Graph) plan(profile Profile) []Step {
 		}
 		if level == "beginner" {
 			minutes = 25
+		} else if level == "intermediate" {
+			minutes = 15
+			task = fmt.Sprintf("Build a small %s example for your goal and test one edge case.", name)
 		}
 		steps = append(steps, Step{id, name, task, minutes, profile.Done[id]})
 	}

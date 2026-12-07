@@ -12,6 +12,10 @@ h1,h2,h3,p{margin:0 0 .8rem}h1{font-size:clamp(2.6rem,7vw,4.4rem);line-height:.9
 .layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.6fr);gap:1rem;align-items:start}
 .panel{background:#fffef9;border:1px solid #d9dfd1;border-radius:1rem;padding:1.25rem}
 label{display:block;font-weight:650;margin-top:.85rem}textarea{display:block;width:100%;margin-top:.3rem;padding:.55rem;border:1px solid #9cae9f;border-radius:.4rem;font:inherit;color:inherit;background:white;resize:vertical}
+select{width:100%;padding:.5rem;font:inherit;border:1px solid #9cae9f;border-radius:.4rem;background:white}
+fieldset{margin:.8rem 0;border:1px solid #d9dfd1;border-radius:.5rem;padding:.7rem}
+fieldset label{font-weight:400;margin-top:.35rem}legend{font-weight:650;white-space:pre-wrap}
+.assessment{margin-bottom:1rem}.question-options{white-space:pre-wrap}
 button{border:1px solid #235738;border-radius:.5rem;padding:.55rem .9rem;background:#235738;color:white;font:inherit;font-weight:650;cursor:pointer;margin-top:.55rem}
 button.secondary{color:#235738;background:white}button:hover{filter:brightness(.9)}:focus-visible{outline:3px solid #ad6309;outline-offset:3px}
 small,.muted{color:#485c4d}.next{background:#e9f2e4;border-radius:.6rem;padding:1rem;margin:1rem 0}
@@ -27,12 +31,42 @@ small,.muted{color:#485c4d}.next{background:#e9f2e4;border-radius:.6rem;padding:
 <h1>SkillBridge</h1>
 <p class="lead">Turn your existing skills into a path to your next project.</p>
 <div class="layout">
+<div>
+<section class="panel assessment" id="assessment" aria-labelledby="assessment-title">
+  <h2 id="assessment-title">Find your level</h2>
+  <p class="muted">Choose a language and answer three AI-generated questions for a starting estimate.</p>
+  <form method="post" action="/assessment/start" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Generating questions…'">
+    <label for="language">Language</label>
+    <select name="language" id="language">
+      {{range .Languages}}<option{{if and $.Quiz (eq $.Quiz.Language .)}} selected{{end}}>{{.}}</option>{{end}}
+    </select>
+    <button>{{if .Quiz}}Generate fresh questions{{else}}Generate questions{{end}}</button>
+  </form>
+  {{if .AssessmentStatus}}<p role="status">{{.AssessmentStatus}}</p>{{end}}
+  {{with .Quiz}}
+  <form method="post" action="/assessment/grade">
+    <h3>{{.Language}} assessment</h3>
+    <input type="hidden" name="quiz" value="{{.ID}}">
+    {{range $index, $question := .Questions}}
+    <fieldset>
+      <legend>{{$question.Prompt}}</legend>
+      {{range $option, $text := $question.Options}}
+      <label class="question-options"><input type="radio" name="q{{$index}}" value="{{$option}}" required> {{$text}}</label>
+      {{end}}
+      <label><input type="radio" name="q{{$index}}" value="-1"> I’m not sure</label>
+    </fieldset>
+    {{end}}
+    <button>Check my level</button>
+  </form>
+  {{end}}
+  {{if .Results}}
+  <h3>Estimated levels</h3>
+  <ul>{{range .Results}}<li>{{.}}</li>{{end}}</ul>
+  {{end}}
+</section>
 <section class="panel" aria-labelledby="profile-title">
   <h2 id="profile-title">Skill profile</h2>
   <form method="post" action="/profile">
-    <label for="skills">Current skills</label>
-    <small id="levels">One per line, using beginner, intermediate, or advanced.</small>
-    <textarea name="skills" id="skills" rows="3" aria-describedby="levels">{{.Skills}}</textarea>
     <label for="experience">Experience</label>
     <textarea name="experience" id="experience" rows="2">{{.Profile.Experience}}</textarea>
     <label for="goal">Goal</label>
@@ -46,6 +80,7 @@ small,.muted{color:#485c4d}.next{background:#e9f2e4;border-radius:.6rem;padding:
     </div>
   </form>
 </section>
+</div>
 <section class="panel" aria-labelledby="path-title">
   <h2 id="path-title">Learning path</h2>
   <p class="muted">{{.Completed}} of {{len .Steps}} complete · {{.Minutes}} min remaining</p>

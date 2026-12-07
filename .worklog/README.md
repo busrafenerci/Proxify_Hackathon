@@ -43,3 +43,14 @@
 - **Why** The interface can show a source skill, the exercise, and its completion check independently. Responses that fail validation still trigger the fallback.
 - **Agent's role** Codex reproduced the failure with the real model and refined the request.
 - **Commits** Find with `git log --grep="Decision: D3" --oneline`.
+
+### D4. Estimate skill levels from a language assessment
+
+- **When** Day 4
+- **Area** Product and agent workflow
+- **Context** The participant wanted the product to assess skills through questions rather than ask learners to label their own level.
+- **Options considered** Use a fixed bank or generate a short quiz from the chosen language on every request.
+- **Choice** Generate three structured questions, reject recent duplicate prompts, shuffle choices, and score on the server.
+- **Why** Learners can retake the quiz and see the resulting level reflected in the path. The score is a placement estimate.
+- **Agent's role** The participant specified the assessment workflow. Codex implemented and tested it.
+- **Commits** Find with `git log --grep="Decision: D4" --oneline`.

@@ -1,0 +1,206 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log"
+	mathrand "math/rand/v2"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+)
+
+var assessmentLanguages = []string{"Golang", "Java", "JavaScript", "Kotlin", "Python", "SQL", "TypeScript"}
+var exerciseContexts = []string{"a booking app", "an inventory import", "a weather log", "a library catalogue", "a game scoreboard", "a delivery tracker", "an event calendar", "a sensor dashboard"}
+var errInvalidQuiz = errors.New("model returned an invalid assessment")
+
+type assessmentResult struct {
+	Score int
+	Level string
+}
+
+type quiz struct {
+	ID, Language string
+	Questions    []quizQuestion
+}
+
+type quizQuestion struct {
+	Prompt  string
+	Options []string
+	Correct int
+}
+
+func generateQuiz(ctx context.Context, language string, recent []string) (*quiz, error) {
+	ctx, cancel := context.WithTimeout(ctx, 75*time.Second)
+	defer cancel()
+	text := map[string]string{"type": "string"}
+	item := map[string]any{
+		"type": "object", "additionalProperties": false,
+		"required":   []string{"prompt", "correct_answer_text", "wrong_answer_text_one", "wrong_answer_text_two"},
+		"properties": map[string]any{"prompt": text, "correct_answer_text": text, "wrong_answer_text_one": text, "wrong_answer_text_two": text},
+	}
+	body, err := modelBody(map[string]any{
+		"response_format": map[string]any{
+			"type": "json_schema",
+			"json_schema": map[string]any{"name": "placement_quiz", "strict": true, "schema": map[string]any{
+				"type": "object", "additionalProperties": false, "required": []string{"questions"},
+				"properties": map[string]any{"questions": map[string]any{
+					"type": "array", "minItems": 3, "maxItems": 3, "items": item,
+				}},
+			}},
+		},
+		"messages": []map[string]string{
+			{"role": "system", "content": `Write three short programming questions in English for the requested language. Order them introductory, intermediate, advanced. Include enough context to answer each question. Return the FULL text of each answer choice in its own field. For example: {"prompt":"What does Ruby's puts method do?","correct_answer_text":"Prints text followed by a newline","wrong_answer_text_one":"Reads the next line of input","wrong_answer_text_two":"Converts text to a number"}. The app displays the option fields verbatim. Answer choices must be actual text or code, never A, B, C or option numbers. Vary the concepts and scenarios. Use only concepts from the requested language.`},
+			{"role": "user", "content": fmt.Sprintf("Language: %s. Scenario inspiration: %s. Avoid these previous prompts: %s", language, exerciseContexts[mathrand.IntN(len(exerciseContexts))], strings.Join(recent, " | "))},
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	var response struct {
+		Questions []struct {
+			Prompt  string
+			Correct string `json:"correct_answer_text"`
+			A       string `json:"wrong_answer_text_one"`
+			B       string `json:"wrong_answer_text_two"`
+		}
+	}
+	if err := requestModel(ctx, body, &response); err != nil {
+		return nil, err
+	}
+	if len(response.Questions) != 3 {
+		return nil, fmt.Errorf("%w: expected exactly three questions", errInvalidQuiz)
+	}
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return nil, err
+	}
+	result := &quiz{ID: hex.EncodeToString(id[:]), Language: language}
+	seen := make(map[string]bool)
+	for _, prompt := range recent {
+		seen[goalWords(prompt)] = true
+	}
+	for _, question := range response.Questions {
+		prompt := strings.TrimSpace(question.Prompt)
+		if prompt == "" || len([]rune(prompt)) > 500 || seen[goalWords(prompt)] {
+			return nil, fmt.Errorf("%w: missing, long or repeated question", errInvalidQuiz)
+		}
+		seen[goalWords(prompt)] = true
+		options := []string{strings.TrimSpace(question.Correct), strings.TrimSpace(question.A), strings.TrimSpace(question.B)}
+		unique := make(map[string]bool)
+		for _, option := range options {
+			if len([]rune(option)) < 2 || len([]rune(option)) > 180 ||
+				strings.HasPrefix(key(option), "option ") || unique[option] {
+				return nil, fmt.Errorf("%w: invalid answer options", errInvalidQuiz)
+			}
+			unique[option] = true
+		}
+		correct := mathrand.IntN(len(options))
+		options[0], options[correct] = options[correct], options[0]
+		result.Questions = append(result.Questions, quizQuestion{prompt, options, correct})
+	}
+	return result, nil
+}
+
+func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r) {
+		return
+	}
+	language := r.FormValue("language")
+	valid := false
+	for _, supported := range assessmentLanguages {
+		if supported == language {
+			valid = true
+		}
+	}
+	if !valid {
+		http.Error(w, "Select a supported language.", http.StatusBadRequest)
+		return
+	}
+	a.mu.Lock()
+	if a.generating {
+		a.mu.Unlock()
+		a.render(w, r, "An assessment is already being generated. Try again shortly.")
+		return
+	}
+	a.generating = true
+	recent := append([]string(nil), a.recent[language]...)
+	a.mu.Unlock()
+	ctx, cancel := context.WithTimeout(r.Context(), 75*time.Second)
+	defer cancel()
+	next, err := generateQuiz(ctx, language, recent)
+	if errors.Is(err, errInvalidQuiz) {
+		next, err = generateQuiz(ctx, language, recent)
+	}
+	a.mu.Lock()
+	a.generating = false
+	if err == nil {
+		a.quiz = next
+		for _, question := range next.Questions {
+			recent = append(recent, question.Prompt)
+		}
+		if len(recent) > 9 {
+			recent = recent[len(recent)-9:]
+		}
+		if a.recent == nil {
+			a.recent = make(map[string][]string)
+		}
+		a.recent[language] = recent
+	}
+	a.mu.Unlock()
+	if err != nil {
+		if errors.Is(err, errInvalidQuiz) {
+			log.Print(err)
+		}
+		a.render(w, r, "Fresh questions are unavailable right now. Try again shortly.")
+		return
+	}
+	http.Redirect(w, r, "/#assessment", http.StatusSeeOther)
+}
+
+func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r) {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	quiz := a.quiz
+	if quiz == nil || quiz.ID != r.FormValue("quiz") {
+		http.Redirect(w, r, "/#assessment", http.StatusSeeOther)
+		return
+	}
+	score := 0
+	for index, question := range quiz.Questions {
+		answer, err := strconv.Atoi(r.FormValue(fmt.Sprintf("q%d", index)))
+		if err != nil || answer < -1 || answer >= len(question.Options) {
+			http.Error(w, "Answer each question before submitting.", http.StatusBadRequest)
+			return
+		}
+		if answer == question.Correct {
+			score++
+		}
+	}
+	level := []string{"foundations", "beginner", "intermediate", "advanced"}[score]
+	profile := a.profile
+	profile.Assessments = make(map[string]assessmentResult, len(a.profile.Assessments)+1)
+	for language, result := range a.profile.Assessments {
+		profile.Assessments[language] = result
+	}
+	profile.Assessments[key(quiz.Language)] = assessmentResult{score, level}
+	profile.Skills = assessedSkills(profile.Assessments)
+	if a.save(w, r, profile) {
+		a.quiz = nil
+	}
+}
+
+func assessedSkills(results map[string]assessmentResult) map[string]string {
+	skills := make(map[string]string, len(results))
+	for language, result := range results {
+		skills[language] = result.Level
+	}
+	return skills
+}

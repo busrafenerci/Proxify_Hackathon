@@ -1,12 +1,14 @@
 # SkillBridge
 
-SkillBridge turns a developer's experience and project goal into an ordered learning path. The sample profile takes a Python and SQL developer through building a CSV validation service in Go.
+SkillBridge estimates a developer's starting level from an AI-generated assessment and turns the result, experience, and project goal into an ordered learning path. The sample goal is a CSV validation service in Go.
 
 ## Run locally
 
 Install Go 1.23 or later. Run `go run .` from this directory and open http://127.0.0.1:8080. No external Go packages are required. Run `go test ./...` to verify planning against the official graph.
 
-This prototype keeps one local profile in `profile.json`. Use **Find skills in goal** to match terms from your goal against the official Proxify graph. Edit skill levels and target skills in the form, then save. The graph supplies prerequisites. When you change the targets, existing completion records for the same skills stay available.
+This prototype keeps one local profile in `profile.json`. Select a language and answer three AI-generated questions. The server checks the answers and uses the resulting placement to set the depth of the corresponding learning step. A short quiz provides a starting estimate. Repeat it to update the estimate. Each request varies the scenario and the server rejects repeats among the last nine question prompts for that language in the running instance.
+
+Use **Find skills in goal** to match terms from your goal against the official Proxify graph. Edit target skills in the form and save. The graph supplies prerequisites. When you change the targets, existing completion records for the same skills stay available.
 
 ## Configure the AI coach
 
@@ -29,9 +31,9 @@ go run .
 
 | Time | On screen |
 |---|---|
-| 0:00–0:35 | Show the sample profile, its CSV validation goal, and the missing skills. Point out that the graph adds API before REST API. |
-| 0:35–1:30 | Show the ordered path and time estimate. Click **Adapt with AI coach**. Compare the standard exercise with the personalized exercise, its source skill, and its completion criterion. |
-| 1:30–2:15 | Mark the first step complete. Add Docker to the targets and show the saved completion and the next step. |
-| 2:15–2:50 | In a separately prepared instance with an unreachable provider, click the coach button. Show the fallback message and the usable standard exercise. |
+| 0:00–0:45 | Select Golang and generate questions. Answer them and show how the estimated level updates the path. |
+| 0:45–1:30 | Generate another set and show that the questions change. Point out that the graph adds API before REST API. |
+| 1:30–2:15 | Show the ordered path. Mark the first step complete, add Docker to the targets, and show the saved completion and next step. |
+| 2:15–2:50 | With the provider unavailable, request an assessment. Show that the saved level, plan, and progress remain available. |
 
 For the hero example, the sample profile mentions a pytest case for a blank CSV field. An illustrative adaptation would port that case to a Go table-driven test and verify that the reported error contains the row number. Show the actual provider response in the recording.

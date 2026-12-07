@@ -19,11 +19,8 @@ type CoachAdvice struct {
 }
 
 func coach(ctx context.Context, profile Profile, step Step) (*CoachAdvice, error) {
-	endpoint := os.Getenv("SKILLBRIDGE_LLM_URL")
-	model := os.Getenv("SKILLBRIDGE_LLM_MODEL")
-	if endpoint == "" || model == "" {
-		return nil, errors.New("coach is unconfigured")
-	}
+	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
 	input, err := json.Marshal(struct {
 		Skills           map[string]string
 		Experience, Goal string
@@ -40,8 +37,7 @@ func coach(ctx context.Context, profile Profile, step Step) (*CoachAdvice, error
 	if len(skills) == 0 {
 		skills = append(skills, "")
 	}
-	body, err := json.Marshal(map[string]any{
-		"model": model,
+	body, err := modelBody(map[string]any{
 		"response_format": map[string]any{
 			"type": "json_schema",
 			"json_schema": map[string]any{
@@ -62,41 +58,11 @@ func coach(ctx context.Context, profile Profile, step Step) (*CoachAdvice, error
 			{"role": "user", "content": string(input)},
 		},
 	})
-	if err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if token := os.Getenv("SKILLBRIDGE_LLM_KEY"); token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	client := &http.Client{Timeout: 12 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, errors.New("coach service returned an error")
-	}
-	var result struct {
-		Choices []struct {
-			Message struct{ Content string }
-		}
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(nil, resp.Body, 1<<20)).Decode(&result); err != nil {
-		return nil, err
-	}
-	if len(result.Choices) == 0 || strings.TrimSpace(result.Choices[0].Message.Content) == "" {
-		return nil, errors.New("coach returned an empty answer")
-	}
-	content := strings.TrimSpace(result.Choices[0].Message.Content)
-	content = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(content, "```json"), "```"))
 	var advice CoachAdvice
-	if err := json.Unmarshal([]byte(content), &advice); err != nil {
+	if err != nil {
+		return nil, err
+	}
+	if err := requestModel(ctx, body, &advice); err != nil {
 		return nil, err
 	}
 	advice.Skill = key(advice.Skill)
@@ -108,4 +74,46 @@ func coach(ctx context.Context, profile Profile, step Step) (*CoachAdvice, error
 		return nil, errors.New("coach returned incomplete or unsupported advice")
 	}
 	return &advice, nil
+}
+
+func modelBody(parameters map[string]any) ([]byte, error) {
+	parameters["model"] = os.Getenv("SKILLBRIDGE_LLM_MODEL")
+	return json.Marshal(parameters)
+}
+
+func requestModel(ctx context.Context, body []byte, target any) error {
+	endpoint := os.Getenv("SKILLBRIDGE_LLM_URL")
+	if endpoint == "" || os.Getenv("SKILLBRIDGE_LLM_MODEL") == "" {
+		return errors.New("model is unconfigured")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if token := os.Getenv("SKILLBRIDGE_LLM_KEY"); token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return errors.New("model service returned an error")
+	}
+	var result struct {
+		Choices []struct {
+			Message struct{ Content string }
+		}
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(nil, resp.Body, 1<<20)).Decode(&result); err != nil {
+		return err
+	}
+	if len(result.Choices) == 0 || strings.TrimSpace(result.Choices[0].Message.Content) == "" {
+		return errors.New("model returned an empty answer")
+	}
+	content := strings.TrimSpace(result.Choices[0].Message.Content)
+	content = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(content, "```json"), "```"))
+	return json.Unmarshal([]byte(content), target)
 }

@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"log"
 	"net/http"
@@ -23,10 +24,13 @@ var indexHTML string
 const profileFile = "profile.json"
 
 type app struct {
-	graph   Graph
-	page    *template.Template
-	mu      sync.Mutex
-	profile Profile
+	graph      Graph
+	page       *template.Template
+	mu         sync.Mutex
+	profile    Profile
+	quiz       *quiz
+	recent     map[string][]string
+	generating bool
 }
 
 func main() {
@@ -36,7 +40,6 @@ func main() {
 	}
 	a := app{graph: newGraph(skills), page: template.Must(template.New("index").Parse(indexHTML))}
 	a.profile = Profile{
-		Skills:     map[string]string{"python": "advanced", "sql": "advanced"},
 		Experience: "In Python I validate CSV rows with pytest cases for blank required fields. In SQL I use row counts to check data quality.",
 		Goal:       "Build a Go service that validates CSV data and reports invalid rows.",
 		Required:   []string{"Golang", "REST API", "Automation Testing"},
@@ -54,11 +57,14 @@ func main() {
 	if a.profile.Done == nil {
 		a.profile.Done = make(map[string]bool)
 	}
+	a.profile.Skills = assessedSkills(a.profile.Assessments)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", a.show)
 	mux.HandleFunc("POST /profile", a.update)
 	mux.HandleFunc("POST /complete", a.complete)
 	mux.HandleFunc("POST /coach", a.show)
+	mux.HandleFunc("POST /assessment/start", a.startQuiz)
+	mux.HandleFunc("POST /assessment/grade", a.gradeQuiz)
 	address := os.Getenv("SKILLBRIDGE_ADDR")
 	if address == "" {
 		address = "127.0.0.1:8080"
@@ -69,27 +75,33 @@ func main() {
 }
 
 func (a *app) show(w http.ResponseWriter, r *http.Request) {
+	a.render(w, r, "")
+}
+
+func (a *app) render(w http.ResponseWriter, r *http.Request, assessmentStatus string) {
 	a.mu.Lock()
 	profile := a.profile
+	activeQuiz := a.quiz
 	steps := a.graph.plan(profile)
 	a.mu.Unlock()
 	view := struct {
-		Profile                  Profile
-		Skills, Required, Status string
-		Advice                   *CoachAdvice
-		Steps                    []Step
-		Next                     *Step
-		Completed, Minutes       int
-	}{Profile: profile, Steps: steps, Required: strings.Join(profile.Required, "\n")}
-	var skills []string
-	for name, level := range profile.Skills {
+		Profile                            Profile
+		Required, Status, AssessmentStatus string
+		Results, Languages                 []string
+		Quiz                               *quiz
+		Advice                             *CoachAdvice
+		Steps                              []Step
+		Next                               *Step
+		Completed, Minutes                 int
+	}{Profile: profile, Steps: steps, Required: strings.Join(profile.Required, "\n"),
+		Quiz: activeQuiz, Languages: assessmentLanguages, AssessmentStatus: assessmentStatus}
+	for name, result := range profile.Assessments {
 		if skill, ok := a.graph.byName[name]; ok {
 			name = skill.Name
 		}
-		skills = append(skills, name+" = "+level)
+		view.Results = append(view.Results, fmt.Sprintf("%s · %s · %d/3", name, result.Level, result.Score))
 	}
-	sort.Strings(skills)
-	view.Skills = strings.Join(skills, "\n")
+	sort.Strings(view.Results)
 	for i := range steps {
 		if steps[i].Done {
 			view.Completed++
@@ -100,7 +112,7 @@ func (a *app) show(w http.ResponseWriter, r *http.Request) {
 			view.Next = &steps[i]
 		}
 	}
-	if r.Method == http.MethodPost && view.Next != nil {
+	if r.URL.Path == "/coach" && r.Method == http.MethodPost && view.Next != nil {
 		advice, err := coach(r.Context(), profile, *view.Next)
 		if err != nil {
 			view.Status = "The coach is unavailable. You can continue with the standard exercise."
@@ -130,19 +142,6 @@ func (a *app) update(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r) {
 		return
 	}
-	skills := make(map[string]string)
-	for _, line := range strings.Split(r.FormValue("skills"), "\n") {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		name, level, ok := strings.Cut(line, "=")
-		level = key(level)
-		if !ok || key(name) == "" || (level != "beginner" && level != "intermediate" && level != "advanced") {
-			http.Error(w, "Enter each skill as Name = beginner, intermediate, or advanced.", http.StatusBadRequest)
-			return
-		}
-		skills[key(name)] = level
-	}
 	goal := strings.TrimSpace(r.FormValue("goal"))
 	if goal == "" {
 		http.Error(w, "Enter a learning goal.", http.StatusBadRequest)
@@ -161,7 +160,11 @@ func (a *app) update(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.save(w, r, Profile{skills, strings.TrimSpace(r.FormValue("experience")), goal, required, a.profile.Done})
+	profile := a.profile
+	profile.Experience = strings.TrimSpace(r.FormValue("experience"))
+	profile.Goal = goal
+	profile.Required = required
+	a.save(w, r, profile)
 }
 
 func (a *app) complete(w http.ResponseWriter, r *http.Request) {
@@ -190,14 +193,15 @@ func (a *app) complete(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-func (a *app) save(w http.ResponseWriter, r *http.Request, profile Profile) {
+func (a *app) save(w http.ResponseWriter, r *http.Request, profile Profile) bool {
 	if err := persist(profile); err != nil {
 		log.Print(err)
 		http.Error(w, "Could not save the profile.", http.StatusInternalServerError)
-		return
+		return false
 	}
 	a.profile = profile
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+	return true
 }
 
 func persist(profile Profile) error {

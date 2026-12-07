@@ -2,10 +2,12 @@ Project name
 SkillBridge
 
 Short summary
-Turn the skills you already have into a practical learning path for your next project.
+Test your starting level with AI-generated programming questions and get a practical learning path for your next project.
 
 Full description
-SkillBridge starts with a developer’s skills, experience and project goal. It uses
+SkillBridge starts with an AI-generated assessment for the developer's chosen
+language. The answers give a starting level, which shapes the depth of the
+learning path. The developer can request a fresh set of questions. SkillBridge uses
 the Proxify skill graph to identify missing prerequisites and build an ordered
 learning path with estimated times. Developers can edit the target skills, mark
 steps complete and keep their progress when they change the plan.
@@ -15,7 +17,8 @@ profile. In the sample scenario, a Python and SQL developer learning Go can
 translate a familiar pytest validation case into a Go table-driven test. The
 interface shows the standard exercise, the suggested adaptation and how to
 tell when the exercise is complete. If the AI provider is unavailable, the
-standard exercise and progress controls remain usable.
+standard exercise and progress controls remain usable and saved assessment results
+stay available.
 
 Stack built in
 Go, Go standard library (net/http, html/template), and local JSON persistence.
