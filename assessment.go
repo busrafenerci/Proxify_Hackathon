@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -116,7 +117,57 @@ func generateQuiz(ctx context.Context, language string, recent []string, topicSe
 		options[0], options[correct] = options[correct], options[0]
 		result.Questions = append(result.Questions, quizQuestion{prompt, options, correct})
 	}
+	if err := verifyQuiz(ctx, result); err != nil {
+		return nil, err
+	}
 	return result, nil
+}
+
+func verifyQuiz(ctx context.Context, questions *quiz) error {
+	type unscoredQuestion struct {
+		Prompt  string
+		Options []string
+	}
+	input := make([]unscoredQuestion, 0, len(questions.Questions))
+	for _, question := range questions.Questions {
+		input = append(input, unscoredQuestion{question.Prompt, question.Options})
+	}
+	payload, err := json.Marshal(input)
+	if err != nil {
+		return err
+	}
+	body, err := modelBody(map[string]any{
+		"response_format": map[string]any{
+			"type": "json_schema",
+			"json_schema": map[string]any{"name": "assessment_check", "strict": true, "schema": map[string]any{
+				"type": "object", "additionalProperties": false, "required": []string{"answers"},
+				"properties": map[string]any{"answers": map[string]any{
+					"type": "array", "minItems": 3, "maxItems": 3,
+					"items": map[string]any{"type": "integer", "enum": []int{-1, 0, 1, 2}},
+				}},
+			}},
+		},
+		"messages": []map[string]string{
+			{"role": "system", "content": "Check three programming questions independently. For each one return the zero-based index (0, 1 or 2) of the only fully correct choice. Use -1 when multiple choices are correct, every choice is incorrect, or the question is ambiguous. Read every word of each choice. Return JSON with an answers array."},
+			{"role": "user", "content": "Language: " + questions.Language + ". Questions: " + string(payload)},
+		},
+	})
+	if err != nil {
+		return err
+	}
+	var checked struct{ Answers []int }
+	if err := requestModel(ctx, body, &checked); err != nil {
+		return err
+	}
+	if len(checked.Answers) != len(questions.Questions) {
+		return fmt.Errorf("%w: incomplete answer check", errInvalidQuiz)
+	}
+	for index, answer := range checked.Answers {
+		if answer != questions.Questions[index].Correct {
+			return fmt.Errorf("%w: answer check disagreed", errInvalidQuiz)
+		}
+	}
+	return nil
 }
 
 func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {

@@ -6,7 +6,7 @@ SkillBridge estimates a developer's starting level from an AI-generated assessme
 
 Install Go 1.23 or later. Run `go run .` from this directory and open http://127.0.0.1:8080. No external Go packages are required. Run `go test ./...` to verify planning against the official graph.
 
-This prototype keeps one local profile in `profile.json`. Select a language and answer three AI-generated questions. The server checks the answers and uses the resulting placement to set the depth of the corresponding learning step. A short quiz provides a starting estimate. Repeat it to update the estimate. Each request varies the scenario and the server rejects repeats among the last nine question prompts for that language in the running instance.
+This prototype keeps one local profile in `profile.json`. Select a language and answer three AI-generated questions. Before showing the questions, a separate model call solves them without seeing the proposed answer key. The server discards the set if the two answers disagree. The server uses the resulting placement to set the depth of the corresponding learning step. A short quiz provides a starting estimate. Repeat it to update the estimate. Each request rotates language topics and the server rejects repeats among the last nine question prompts for that language in the running instance.
 
 Use **Find skills in goal** to match terms from your goal against the official Proxify graph. Edit target skills in the form and save. The graph supplies prerequisites. When you change the targets, existing completion records for the same skills stay available.
 

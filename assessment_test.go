@@ -24,6 +24,26 @@ func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
 			{"a_question":"What does a Python with block manage?","b_correct_answer":"context","c_wrong_answer":"inheritance","d_wrong_answer":"imports"},
 			{"a_question":"Which method lets a class implement iteration?","b_correct_answer":"__iter__","c_wrong_answer":"__str__","d_wrong_answer":"__add__"}
 		]}`
+		if len(request.Messages) == 2 {
+			_, payload, verifying := strings.Cut(request.Messages[1].Content, "Questions: ")
+			if verifying {
+				var questions []struct{ Options []string }
+				if err := json.Unmarshal([]byte(payload), &questions); err != nil {
+					t.Error(err)
+				}
+				correct := []string{"def", "context", "__iter__"}
+				var answers []int
+				for i, question := range questions {
+					for index, option := range question.Options {
+						if option == correct[i] {
+							answers = append(answers, index)
+						}
+					}
+				}
+				data, _ := json.Marshal(map[string]any{"answers": answers})
+				content = string(data)
+			}
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{
 			map[string]any{"message": map[string]string{"content": content}},
 		}})
