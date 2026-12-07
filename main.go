@@ -1,0 +1,217 @@
+package main
+
+import (
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"html/template"
+	"log"
+	"net/http"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+//go:embed skills.json
+var skillsJSON []byte
+
+//go:embed index.html
+var indexHTML string
+
+const profileFile = "profile.json"
+
+type app struct {
+	graph   Graph
+	page    *template.Template
+	mu      sync.Mutex
+	profile Profile
+}
+
+func main() {
+	var skills []Skill
+	if err := json.Unmarshal(skillsJSON, &skills); err != nil {
+		log.Fatal(err)
+	}
+	a := app{graph: newGraph(skills), page: template.Must(template.New("index").Parse(indexHTML))}
+	a.profile = Profile{
+		Skills:     map[string]string{"python": "advanced", "sql": "advanced"},
+		Experience: "In Python I validate CSV rows with pytest cases for blank required fields. In SQL I use row counts to check data quality.",
+		Goal:       "Build a Go service that validates CSV data and reports invalid rows.",
+		Required:   []string{"Golang", "REST API", "Automation Testing"},
+		Done:       make(map[string]bool),
+	}
+	data, err := os.ReadFile(profileFile)
+	switch {
+	case err == nil:
+		if err := json.Unmarshal(data, &a.profile); err != nil {
+			log.Fatal(err)
+		}
+	case !errors.Is(err, os.ErrNotExist):
+		log.Fatal(err)
+	}
+	if a.profile.Done == nil {
+		a.profile.Done = make(map[string]bool)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", a.show)
+	mux.HandleFunc("POST /profile", a.update)
+	mux.HandleFunc("POST /complete", a.complete)
+	mux.HandleFunc("POST /coach", a.show)
+	address := os.Getenv("SKILLBRIDGE_ADDR")
+	if address == "" {
+		address = "127.0.0.1:8080"
+	}
+	server := &http.Server{Addr: address, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	log.Printf("SkillBridge is running at http://%s", address)
+	log.Fatal(server.ListenAndServe())
+}
+
+func (a *app) show(w http.ResponseWriter, r *http.Request) {
+	a.mu.Lock()
+	profile := a.profile
+	steps := a.graph.plan(profile)
+	a.mu.Unlock()
+	view := struct {
+		Profile                  Profile
+		Skills, Required, Status string
+		Advice                   *CoachAdvice
+		Steps                    []Step
+		Next                     *Step
+		Completed, Minutes       int
+	}{Profile: profile, Steps: steps, Required: strings.Join(profile.Required, "\n")}
+	var skills []string
+	for name, level := range profile.Skills {
+		if skill, ok := a.graph.byName[name]; ok {
+			name = skill.Name
+		}
+		skills = append(skills, name+" = "+level)
+	}
+	sort.Strings(skills)
+	view.Skills = strings.Join(skills, "\n")
+	for i := range steps {
+		if steps[i].Done {
+			view.Completed++
+			continue
+		}
+		view.Minutes += steps[i].Minutes
+		if view.Next == nil {
+			view.Next = &steps[i]
+		}
+	}
+	if r.Method == http.MethodPost && view.Next != nil {
+		advice, err := coach(r.Context(), profile, *view.Next)
+		if err != nil {
+			view.Status = "The coach is unavailable. You can continue with the standard exercise."
+		} else {
+			if skill, ok := a.graph.byName[advice.Skill]; ok {
+				advice.Skill = skill.Name
+			}
+			view.Advice = advice
+		}
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := a.page.Execute(w, view); err != nil {
+		log.Print(err)
+	}
+}
+
+func readForm(w http.ResponseWriter, r *http.Request) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Invalid form.", http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
+func (a *app) update(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r) {
+		return
+	}
+	skills := make(map[string]string)
+	for _, line := range strings.Split(r.FormValue("skills"), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		name, level, ok := strings.Cut(line, "=")
+		level = key(level)
+		if !ok || key(name) == "" || (level != "beginner" && level != "intermediate" && level != "advanced") {
+			http.Error(w, "Enter each skill as Name = beginner, intermediate, or advanced.", http.StatusBadRequest)
+			return
+		}
+		skills[key(name)] = level
+	}
+	goal := strings.TrimSpace(r.FormValue("goal"))
+	if goal == "" {
+		http.Error(w, "Enter a learning goal.", http.StatusBadRequest)
+		return
+	}
+	var required []string
+	for _, line := range strings.Split(r.FormValue("required"), "\n") {
+		if name := strings.TrimSpace(line); name != "" {
+			required = append(required, name)
+		}
+	}
+	if r.FormValue("action") == "suggest" {
+		if suggestions := a.graph.suggest(goal); len(suggestions) > 0 {
+			required = suggestions
+		}
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.save(w, r, Profile{skills, strings.TrimSpace(r.FormValue("experience")), goal, required, a.profile.Done})
+}
+
+func (a *app) complete(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r) {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	id := r.FormValue("id")
+	for _, step := range a.graph.plan(a.profile) {
+		if step.Done {
+			continue
+		}
+		if step.ID != id {
+			break
+		}
+		profile := a.profile
+		profile.Done = make(map[string]bool, len(a.profile.Done)+1)
+		for key, done := range a.profile.Done {
+			profile.Done[key] = done
+		}
+		profile.Done[id] = true
+		a.save(w, r, profile)
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (a *app) save(w http.ResponseWriter, r *http.Request, profile Profile) {
+	if err := persist(profile); err != nil {
+		log.Print(err)
+		http.Error(w, "Could not save the profile.", http.StatusInternalServerError)
+		return
+	}
+	a.profile = profile
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func persist(profile Profile) error {
+	file, err := os.CreateTemp(".", ".skillbridge-profile-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	if err := json.NewEncoder(file).Encode(profile); err != nil {
+		file.Close()
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	return os.Rename(file.Name(), profileFile)
+}
