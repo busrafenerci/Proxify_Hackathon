@@ -146,4 +146,4 @@
 - **Context** The participant wanted plans that fit a deadline such as the next two months.
 - **Choice** Put an editable target date and weekly study budget above the timeline. Allocate unfinished steps to weeks in roadmap order and flag work beyond the target.
 - **Why** Learners can see the feasibility of a plan while keeping their completed steps and chosen goals.
-- **Commits** Find with `git log --grep="Decision: D14" --oneline`.
+- **Commits** `4ca0733`
