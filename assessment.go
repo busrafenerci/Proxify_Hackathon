@@ -104,7 +104,7 @@ func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQ
 			}},
 		},
 		"messages": []map[string]string{
-			{"role": "system", "content": "Write one short English programming question with three distinct full answer choices. Return a_question (under 30 words), b_correct_answer, c_wrong_answer and d_wrong_answer (each under 10 words). Use the reference fact and include a concrete example when useful."},
+			{"role": "system", "content": `Write one short English programming question using the reference fact. Example: {"a_question":"What does Ruby puts do?","b_correct_answer":"Prints text with a newline","c_wrong_answer":"Reads a line","d_wrong_answer":"Counts words"}. Return actual answer text, code or values. Keep the question under 30 words and choices under 10 words each.`},
 			{"role": "user", "content": fmt.Sprintf("Language: %s. Level: %s. Reference: %s. Scenario: %s.",
 				current.Language, current.StageLabel(), fact, exerciseContexts[mathrand.IntN(len(exerciseContexts))])},
 		},
@@ -133,7 +133,7 @@ func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQ
 	options := []string{strings.TrimSpace(response.Correct), strings.TrimSpace(response.A), strings.TrimSpace(response.B)}
 	unique := make(map[string]bool)
 	for _, option := range options {
-		if len([]rune(option)) < 2 || len([]rune(option)) > 180 ||
+		if option == "" || option == "A" || option == "B" || option == "C" || len([]rune(option)) > 180 ||
 			strings.HasPrefix(key(option), "option ") || strings.HasSuffix(option, "?") ||
 			goalWords(option) == goalWords(prompt) || unique[option] {
 			return quizQuestion{}, fmt.Errorf("%w: invalid answer options", errInvalidQuiz)

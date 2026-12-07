@@ -11,7 +11,7 @@ import (
 )
 
 func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
-	const firstPrompt = "Which keyword declares a Python function?"
+	const firstPrompt = "What is the last element of [1, 2, 3] in Python?"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
 			Messages []struct{ Content string }
@@ -20,7 +20,7 @@ func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
 			len(request.Messages) != 2 || !strings.Contains(request.Messages[1].Content, "Language: Python.") {
 			t.Errorf("missing selected language in model request: %+v, %v", request, err)
 		}
-		content := `{"a_question":"` + firstPrompt + `","b_correct_answer":"def","c_wrong_answer":"func","d_wrong_answer":"let"}`
+		content := `{"a_question":"` + firstPrompt + `","b_correct_answer":"3","c_wrong_answer":"1","d_wrong_answer":"2"}`
 		if len(request.Messages) == 2 {
 			_, payload, verifying := strings.Cut(request.Messages[1].Content, "Question: ")
 			if verifying {
@@ -28,10 +28,10 @@ func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
 				if err := json.Unmarshal([]byte(payload), &question); err != nil {
 					t.Error(err)
 				}
-				if len(question.Options) != 3 || !strings.Contains(payload, "def") {
+				if len(question.Options) != 3 || !strings.Contains(payload, `"3"`) {
 					t.Errorf("invalid verification request: %+v", question)
 				}
-				content = `{"answer":"def"}`
+				content = `{"answer":"3"}`
 			}
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{
@@ -42,7 +42,7 @@ func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
 	t.Setenv("SKILLBRIDGE_LLM_URL", server.URL)
 	t.Setenv("SKILLBRIDGE_LLM_MODEL", "test")
 	q, err := generateQuestion(context.Background(), quiz{Language: "Python"}, nil)
-	if err != nil || q.Options[q.Correct] != "def" {
+	if err != nil || q.Options[q.Correct] != "3" {
 		t.Fatalf("expected a verified question and shuffled answer, got %+v, %v", q, err)
 	}
 	if q, err := generateQuestion(context.Background(), quiz{Language: "Python", TopicSet: 1}, []string{firstPrompt}); err == nil {
