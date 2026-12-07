@@ -8,10 +8,15 @@ import (
 
 func TestSQLTasksUseExecutableReferences(t *testing.T) {
 	for _, seed := range []uint64{0, 31} {
-		for index := range sqlStages {
+		for index := range assessmentStages {
 			task := sqlTask(index, seed)
 			if !task.grade(context.Background(), task.query) {
 				t.Fatalf("reference query %d failed for seed %d", index+1, seed)
+			}
+			for _, option := range task.alternatives {
+				if task.grade(context.Background(), option) {
+					t.Fatalf("equivalent distractor for question %d, seed %d: %s", index+1, seed, option)
+				}
 			}
 		}
 	}
@@ -43,38 +48,5 @@ func TestSQLGraderRejectsWritesAndAdditionalStatements(t *testing.T) {
 		if task.grade(context.Background(), query) {
 			t.Fatalf("accepted unsupported query %q", query)
 		}
-	}
-}
-
-func TestSQLAssessmentIncreasesDifficultyWithoutSkippingAndUpdatesVersion(t *testing.T) {
-	for _, tc := range []struct {
-		answers [8]bool
-		level   string
-	}{
-		{[8]bool{}, "foundations"},
-		{[8]bool{true, true, true, true, false, false, true, true}, "beginner"},
-		{[8]bool{true, true, true, true, false, true, false, false}, "intermediate"},
-		{[8]bool{true, true, true, true, true, true, true, true}, "advanced"},
-	} {
-		a := app{}
-		a.showQuestion(quiz{Language: "SQL", SQLSeed: 7})
-		for index, correct := range tc.answers {
-			if a.quiz.Stage != sqlStages[index] || a.quiz.Current.SQL == nil || len(a.quiz.Current.Options) != 0 {
-				t.Fatalf("unexpected SQL question at index %d: %+v", index, a.quiz)
-			}
-			next := *a.quiz
-			result, done := next.answer(correct)
-			if index < 7 {
-				a.showQuestion(next)
-			} else if !done || result.Level != tc.level || result.Version != assessmentVersionFor("SQL") {
-				t.Fatalf("got %+v, want level %q and current SQL version", result, tc.level)
-			}
-		}
-	}
-	skills := assessedSkills(map[string]assessmentResult{
-		"sql": {Level: "intermediate", Version: assessmentVersion}, "golang": {Level: "beginner", Version: assessmentVersion},
-	})
-	if skills["sql"] != "" || skills["golang"] != "beginner" {
-		t.Fatalf("expected only the old SQL placement to require reassessment, got %v", skills)
 	}
 }

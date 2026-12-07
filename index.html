@@ -38,9 +38,12 @@ textarea,select{width:100%;padding:.55rem;border:1px solid var(--input-line);bor
 textarea{display:block;margin-top:.3rem;resize:vertical}
 fieldset{margin:.8rem 0;border:1px solid var(--line);border-radius:.55rem;padding:.7rem}
 fieldset label{font-weight:400;margin-top:.35rem}legend{font-weight:650;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
-.assessment{margin-bottom:1rem}.question-options{white-space:pre-wrap}
-.question-input{display:block;margin:.35rem 0;width:100%;padding:.48rem .6rem;border:1px solid var(--input-line);border-radius:.48rem;font:inherit}
-.sql-answer{font-family:ui-monospace,monospace}
+.assessment{margin-bottom:1rem}
+.question-options{display:flex;gap:.5rem;align-items:baseline;padding:.45rem .5rem;border:1px solid var(--line);border-radius:.45rem;cursor:pointer;overflow-wrap:anywhere}
+.question-options:has(input:checked){background:var(--lavender);border-color:var(--indigo)}
+.question-options input{flex:none;accent-color:var(--indigo);margin:0}
+.question-options code{white-space:pre-wrap;font-size:.86rem}
+.question-options span,.question-options code{min-width:0}
 .sql-schema{margin:.6rem 0;font-size:.85rem;overflow-wrap:anywhere}
 .sql-schema summary{cursor:pointer;color:var(--indigo-text);font-weight:650}
 .cv-picker{display:flex;align-items:center;gap:.5rem .65rem;flex-wrap:wrap;margin-top:.55rem}
@@ -100,6 +103,7 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 .action-check,.action-sparkle{display:grid;place-items:center;flex:none;width:1.2rem;height:1.2rem}
 .action-check{border:1px solid #ffffffb3;border-radius:.27rem;color:white}
 .action-check::after{content:"";width:.5rem;height:.27rem;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-.06rem) rotate(-45deg)}
+.roadmap-action.secondary .action-check{color:var(--indigo-text);border-color:var(--input-line);background:var(--lavender)}
 .action-sparkle{color:var(--indigo-text);font-size:.95rem;line-height:1}
 #current-step{scroll-margin-top:1rem}
 .comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.75rem;margin:.75rem 0}
@@ -182,7 +186,7 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 </section>
 <section class="panel assessment" id="assessment" aria-labelledby="assessment-title">
   <h2 id="assessment-title">Find your level</h2>
-  <p class="muted">Answer {{.QuestionCount}} questions, one at a time. Higher levels require consistent answers to harder questions.</p>
+  <p class="muted">Answer {{.QuestionCount}} multiple-choice questions, one at a time, from foundations to advanced.</p>
   <form method="post" action="/assessment/start#assessment" data-pending="Preparing first question…">
     <input type="hidden" name="language" value="{{.Language}}">
     <button id="start-quiz">{{if .Quiz}}Generate fresh questions{{else}}Generate questions{{end}}</button>
@@ -199,29 +203,19 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     {{with .Current}}
     <fieldset>
       <legend>{{.Prompt}}</legend>
+      {{if .FromAI}}<small>AI-generated and checked</small>{{end}}
       {{if .SQL}}
-      <small>{{.SQL.Topic}}</small>
       <details class="sql-schema" open>
         <summary>Tables and columns</summary>
         <code>customers(id, name, region)</code><br>
         <code>orders(id, customer_id, status, total, placed_on)</code><br>
         Dates use YYYY-MM-DD. Order totals and customer IDs can be NULL.
       </details>
-      <label for="sql-answer">Your SQL query</label>
-      <textarea class="question-input sql-answer" id="sql-answer" name="sql_answer" rows="5" maxlength="2000" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="sql-help"></textarea>
-      <small id="sql-help">Use one SQLite SELECT query, optionally with WITH. Leave blank to skip.</small>
-      {{else if .WrittenAnswer}}
-      <small>Verified language question</small>
-      <label for="written-answer">Your answer</label>
-      <input class="question-input" id="written-answer" name="written_answer" type="text" maxlength="80" autocomplete="off" spellcheck="false" aria-describedby="written-help">
-      <small id="written-help">Separate values with spaces. Leave blank if you’re not sure.</small>
-      {{else}}
-      <small>{{if .FromAI}}AI-generated and checked{{else}}Verified language question{{end}}</small>
+      {{end}}
       {{range $option, $text := .Options}}
-      <label class="question-options"><input type="radio" name="answer" value="{{$option}}" required> {{$text}}</label>
+      <label class="question-options"><input type="radio" name="answer" value="{{$option}}" required>{{if $.Quiz.Current.SQL}}<code>{{$text}}</code>{{else}}<span>{{$text}}</span>{{end}}</label>
       {{end}}
-      <label><input type="radio" name="answer" value="-1"> I’m not sure</label>
-      {{end}}
+      <label class="question-options"><input type="radio" name="answer" value="-1"> <span>I’m not sure</span></label>
     </fieldset>
     {{end}}
     <button>Continue</button>
@@ -375,6 +369,13 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     {{else}}
     <span class="roadmap-status">{{if .Done}}Complete{{else}}Upcoming{{end}}</span>
     {{template "roadmap-tasks" .Tasks}}
+    {{if .Done}}
+    <form method="post" action="/complete">
+      <input type="hidden" name="id" value="{{.ProgressKey}}">
+      <input type="hidden" name="completed" value="false">
+      <button type="submit" class="roadmap-action secondary" aria-label="Mark {{.Name}} incomplete"><span class="action-check" aria-hidden="true"></span>Mark incomplete</button>
+    </form>
+    {{end}}
     {{end}}
     </div>
   </li>

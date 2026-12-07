@@ -30,19 +30,6 @@ func supportedLanguage(name string) bool {
 var exerciseContexts = []string{"a booking app", "an inventory import", "a weather log", "a library catalogue", "a game scoreboard", "a delivery tracker", "an event calendar", "a sensor dashboard"}
 var errInvalidQuiz = errors.New("model returned an invalid assessment")
 
-var quizTopics = map[string][3][3]string{
-	"Golang": {{"zero values (an uninitialized int is 0)", "slice append (s = append(s, x) keeps the returned slice)", "channel close (sending to a closed channel panics; receiving from a closed drained channel yields zero and false)"},
-		{"range indexes (a single slice range variable receives indexes)", "map lookup (v, ok := m[k] distinguishes absent keys)", "pointer receiver method sets (a value of type T does not implement an interface requiring a method declared on *T)"},
-		{"type conversion (converting 3.9 stored in a float64 variable to int truncates to 3)", "defer evaluation (deferred call arguments are evaluated when defer executes)", "interface containing a typed nil (an interface containing a nil *T is not itself nil)"}},
-	"Java":       {{"integer division", "string equality", "generic wildcards"}, {"array indexing", "exception handling", "overload resolution"}, {"boolean operators", "HashMap keys", "stream laziness"}},
-	"JavaScript": {{"strict equality", "array mapping", "promise microtasks"}, {"string interpolation", "closure scope", "async error propagation"}, {"array indexing", "object spread", "prototype lookup"}},
-	"Kotlin":     {{"val and var", "safe calls", "coroutine cancellation"}, {"string templates", "data class copy", "sealed types"}, {"range bounds", "collection mapping", "extension resolution"}},
-	"Python": {{"list indexing (index -1 reads the last item of a nonempty list)", "mutable defaults (the same default list is reused across calls)", "generator exhaustion (iterating an exhausted generator again produces no items)"},
-		{"string slicing (the end index is excluded)", "dictionary lookup (dict.get(key, default) returns the default for a missing key)", "context managers (with calls __exit__ when the block ends)"},
-		{"integer division (negative results floor toward negative infinity)", "list comprehensions (the expression before for produces each output item)", "closure late binding (closures over the same loop variable share its final value unless each value is captured separately)"}},
-	"TypeScript": {{"type annotations", "union narrowing", "conditional types"}, {"optional properties", "generic functions", "discriminated unions"}, {"literal types", "readonly properties", "mapped types"}},
-}
-
 type assessmentResult struct {
 	Score, Answered int
 	Level           string
@@ -53,91 +40,48 @@ const (
 	basicQuestion = iota
 	intermediateQuestion
 	advancedQuestion
-	confirmBasicQuestion
-	questionCount
 )
 
 const assessmentLength = 8
-const assessmentVersion = 2
+const assessmentVersion = 4
 
-func assessmentVersionFor(language string) int {
-	if key(language) == "sql" {
-		return 3
+func usableAssessment(language string, result assessmentResult) bool {
+	if result.Version == assessmentVersion {
+		return true
 	}
-	return assessmentVersion
+	if key(language) == "sql" {
+		return result.Version == 3
+	}
+	return result.Version == 2
 }
 
+var assessmentStages = [assessmentLength]int{basicQuestion, basicQuestion, intermediateQuestion, intermediateQuestion, intermediateQuestion, intermediateQuestion, advancedQuestion, advancedQuestion}
+
 type quiz struct {
-	ID, Language                              string
-	Current                                   quizQuestion
-	TopicSet                                  int
-	Stage, Score, Answered                    int
-	PairCorrect, FoundationsCorrect, Level    int
-	IntermediateAnswered, IntermediateCorrect int
-	AdvancedCorrect                           int
-	SQLSeed                                   uint64
+	ID, Language                            string
+	Current                                 quizQuestion
+	TopicSet                                int
+	Score, Answered                         int
+	FoundationsCorrect, IntermediateCorrect int
+	AdvancedCorrect                         int
+	SQLSeed                                 uint64
 }
 
 func (q quiz) Number() int { return q.Answered + 1 }
 func (q quiz) Total() int  { return assessmentLength }
 
+func (q quiz) stage() int {
+	return assessmentStages[min(q.Answered, assessmentLength-1)]
+}
+
 func (q quiz) StageLabel() string {
-	return [questionCount]string{"Foundations", "Intermediate", "Advanced", "Foundations check"}[q.Stage]
+	return [3]string{"Foundations", "Intermediate", "Advanced"}[q.stage()]
 }
 
 func (q *quiz) answer(correct bool) (assessmentResult, bool) {
-	if q.Language == "SQL" {
-		return q.answerSQL(correct)
-	}
-	q.Answered++
-	if q.Stage == intermediateQuestion {
-		q.IntermediateAnswered++
-		if correct {
-			q.IntermediateCorrect++
-		}
-	}
 	if correct {
 		q.Score++
-		q.PairCorrect++
-		if q.Stage == basicQuestion || q.Stage == confirmBasicQuestion {
-			q.FoundationsCorrect++
-			if q.FoundationsCorrect >= 2 {
-				q.Level = 1
-			}
-		}
-	}
-	if q.Answered%2 == 0 {
-		switch q.Stage {
-		case basicQuestion, confirmBasicQuestion:
-			if q.PairCorrect == 2 {
-				q.Stage = intermediateQuestion
-			} else {
-				q.Stage = confirmBasicQuestion
-			}
-		case intermediateQuestion:
-			if q.IntermediateAnswered >= 4 && q.IntermediateCorrect*4 >= q.IntermediateAnswered*3 {
-				q.Level = 2
-				q.Stage = advancedQuestion
-			}
-		case advancedQuestion:
-			if q.PairCorrect == 2 {
-				q.Level = 3
-			}
-		}
-		q.PairCorrect = 0
-	}
-	if q.Answered < assessmentLength {
-		return assessmentResult{}, false
-	}
-	return assessmentResult{Score: q.Score, Answered: q.Answered,
-		Level: placementLevels[q.Level], Version: assessmentVersion}, true
-}
-
-func (q *quiz) answerSQL(correct bool) (assessmentResult, bool) {
-	q.Answered++
-	if correct {
-		q.Score++
-		switch q.Stage {
+		switch q.stage() {
 		case basicQuestion:
 			q.FoundationsCorrect++
 		case intermediateQuestion:
@@ -146,6 +90,7 @@ func (q *quiz) answerSQL(correct bool) (assessmentResult, bool) {
 			q.AdvancedCorrect++
 		}
 	}
+	q.Answered++
 	if q.Answered < assessmentLength {
 		return assessmentResult{}, false
 	}
@@ -159,23 +104,18 @@ func (q *quiz) answerSQL(correct bool) (assessmentResult, bool) {
 			level = "advanced"
 		}
 	}
-	return assessmentResult{Score: q.Score, Answered: q.Answered, Level: level, Version: assessmentVersionFor(q.Language)}, true
+	return assessmentResult{Score: q.Score, Answered: q.Answered, Level: level, Version: assessmentVersion}, true
 }
 
 type quizQuestion struct {
-	Prompt        string `json:"a_question"`
-	Options       []string
-	Correct       int
-	FromAI        bool
-	WrittenAnswer string
-	SQL           *sqlPlacementTask
+	Prompt  string `json:"a_question"`
+	Options []string
+	Correct int
+	FromAI  bool
+	SQL     bool
 }
 
 func (q quizQuestion) grade(formAnswer string) (bool, error) {
-	if q.WrittenAnswer != "" {
-		answer := strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(formAnswer, ",", " ")), " "))
-		return answer == q.WrittenAnswer, nil
-	}
 	answer, err := strconv.Atoi(formAnswer)
 	if err != nil || answer < -1 || answer >= len(q.Options) {
 		return false, errors.New("select an answer before continuing")
@@ -185,27 +125,27 @@ func (q quizQuestion) grade(formAnswer string) (bool, error) {
 
 func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQuestion, error) {
 	text := map[string]string{"type": "string"}
-	topics := quizTopics[current.Language]
-	fact := topics[(current.TopicSet+1)%len(topics)][basicQuestion]
-	if current.Stage != confirmBasicQuestion {
-		fact = topics[current.TopicSet][current.Stage]
-	}
-	if fact == "" {
-		fact = "Use a stable, documented language feature. State any assumptions needed to determine the result."
+	reference := ""
+	if _, ok := languageQuestions[current.Language]; ok {
+		item := bankExample(current)
+		reference = " Create a different example testing the same concept as this reference. " + item.prompt + " Answer: " + item.choices[0]
+	} else if current.Language == "Golang" {
+		item := goPlacementExample(current, 7)
+		reference = " Create a different example testing the same concept as this reference. " + item.Prompt + " Answer: " + item.Options[item.Correct]
 	}
 	body, err := modelBody(map[string]any{
 		"response_format": map[string]any{
 			"type": "json_schema",
 			"json_schema": map[string]any{"name": "placement_question", "strict": true, "schema": map[string]any{
 				"type": "object", "additionalProperties": false,
-				"required":   []string{"a_question", "b_correct_answer", "c_wrong_answer", "d_wrong_answer"},
-				"properties": map[string]any{"a_question": text, "b_correct_answer": text, "c_wrong_answer": text, "d_wrong_answer": text},
+				"required":   []string{"a_question", "b_correct_answer", "c_wrong_answer", "d_wrong_answer", "e_wrong_answer"},
+				"properties": map[string]any{"a_question": text, "b_correct_answer": text, "c_wrong_answer": text, "d_wrong_answer": text, "e_wrong_answer": text},
 			}},
 		},
 		"messages": []map[string]string{
-			{"role": "system", "content": `Write one short English programming question using the reference fact. Example: {"a_question":"What does Ruby puts do?","b_correct_answer":"Prints text with a newline","c_wrong_answer":"Reads a line","d_wrong_answer":"Counts words"}. Return actual answer text, code or values. Keep the question under 30 words and choices under 10 words each.`},
-			{"role": "user", "content": fmt.Sprintf("Language: %s. Level: %s. Reference: %s. Scenario: %s.",
-				current.Language, current.StageLabel(), fact, exerciseContexts[mathrand.IntN(len(exerciseContexts))])},
+			{"role": "system", "content": `Write one short English multiple-choice question about the given programming language and difficulty. Foundations tests basic language syntax or types. Intermediate tests practical behavior of language features such as error handling or mutability. Advanced tests a subtle interaction of two language features such as generics, concurrency, or runtime semantics. Provide one correct choice and three plausible misconceptions. Avoid arithmetic, trivia, and repeating the answer in the prompt.`},
+			{"role": "user", "content": fmt.Sprintf("Language: %s. Level: %s. Position: %d of 8. Scenario: %s.%s",
+				current.Language, current.StageLabel(), current.Number(), exerciseContexts[mathrand.IntN(len(exerciseContexts))], reference)},
 		},
 	})
 	if err != nil {
@@ -216,6 +156,7 @@ func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQ
 		Correct string `json:"b_correct_answer"`
 		A       string `json:"c_wrong_answer"`
 		B       string `json:"d_wrong_answer"`
+		C       string `json:"e_wrong_answer"`
 	}
 	if err := requestModel(ctx, body, &response); err != nil {
 		return quizQuestion{}, err
@@ -229,7 +170,7 @@ func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQ
 			return quizQuestion{}, fmt.Errorf("%w: repeated question", errInvalidQuiz)
 		}
 	}
-	options := []string{strings.TrimSpace(response.Correct), strings.TrimSpace(response.A), strings.TrimSpace(response.B)}
+	options := []string{strings.TrimSpace(response.Correct), strings.TrimSpace(response.A), strings.TrimSpace(response.B), strings.TrimSpace(response.C)}
 	unique := make(map[string]bool)
 	for _, option := range options {
 		if option == "" || option == "A" || option == "B" || option == "C" || len([]rune(option)) > 180 ||
@@ -239,16 +180,15 @@ func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQ
 		}
 		unique[option] = true
 	}
-	correct := mathrand.IntN(len(options))
-	options[0], options[correct] = options[correct], options[0]
-	question := quizQuestion{Prompt: prompt, Options: options, Correct: correct, FromAI: true}
-	if err := verifyQuestion(ctx, current.Language, fact, question); err != nil {
+	question := multipleChoice(prompt, options...)
+	question.FromAI = true
+	if err := verifyQuestion(ctx, current.Language, current.StageLabel(), question); err != nil {
 		return quizQuestion{}, err
 	}
 	return question, nil
 }
 
-func verifyQuestion(ctx context.Context, language, fact string, question quizQuestion) error {
+func verifyQuestion(ctx context.Context, language, level string, question quizQuestion) error {
 	payload, err := json.Marshal(struct {
 		Prompt  string
 		Options []string
@@ -267,8 +207,8 @@ func verifyQuestion(ctx context.Context, language, fact string, question quizQue
 			}},
 		},
 		"messages": []map[string]string{
-			{"role": "system", "content": "Copy the only fully correct option into answer. Use INVALID_QUESTION if no option is correct, multiple options are correct, or the question is ambiguous."},
-			{"role": "user", "content": "Language: " + language + ". Reference fact: " + fact + ". Question: " + string(payload)},
+			{"role": "system", "content": "Copy the only fully correct option into answer. Use INVALID_QUESTION if no option is correct, multiple options are correct, the question is ambiguous, or the difficulty clearly does not fit the requested level."},
+			{"role": "user", "content": "Language: " + language + ". Level: " + level + ". Question: " + string(payload)},
 		},
 	})
 	if err != nil {
@@ -319,7 +259,7 @@ func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
 
 type questionSlot struct {
 	language string
-	stage    int
+	index    int
 }
 
 // The caller holds the mutex. A false result writes the response and releases it.
@@ -327,7 +267,7 @@ func (a *app) prepareCustomQuestion(w http.ResponseWriter, r *http.Request, next
 	if supportedLanguage(next.Language) {
 		return true
 	}
-	slot := questionSlot{next.Language, next.Stage}
+	slot := questionSlot{next.Language, next.Answered}
 	recent := append([]string(nil), a.recent[next.Language]...)
 	if ready, ok := a.readyQuestions[slot]; ok {
 		fresh := true
@@ -363,27 +303,31 @@ func (a *app) prepareCustomQuestion(w http.ResponseWriter, r *http.Request, next
 
 // showQuestion requires the app mutex.
 func (a *app) showQuestion(next quiz) {
-	if next.Language == "SQL" {
-		next.Stage = sqlStages[next.Answered]
-		task := sqlTask(next.Answered, next.SQLSeed)
-		next.Current = quizQuestion{Prompt: task.Prompt, SQL: &task}
-		a.quiz = &next
-		return
-	}
-	slot := questionSlot{next.Language, next.Stage}
+	slot := questionSlot{next.Language, next.Answered}
 	recent := a.recent[next.Language]
-	question, usable := a.readyQuestions[slot]
+	question, prepared := a.readyQuestions[slot]
 	delete(a.readyQuestions, slot)
 	for _, previous := range recent {
-		if usable && goalWords(previous) == goalWords(question.Prompt) {
-			usable = false
+		if prepared && goalWords(previous) == goalWords(question.Prompt) {
+			prepared = false
 			break
 		}
 	}
-	if next.Language == "Golang" && (next.Stage == intermediateQuestion || next.Stage == advancedQuestion || !usable) {
-		question = goPlacementQuestion(next, recent)
-	} else if !usable {
-		question = practiceQuestion(next.Language, next.Stage, recent)
+	if supportedLanguage(next.Language) && (!prepared || !mayGenerateQuestion(next.Language, next.Answered)) {
+		switch next.Language {
+		case "SQL":
+			question = sqlTask(next.Answered, next.SQLSeed).question()
+		case "Golang":
+			question = goPlacementExample(next, mathrand.IntN(30)+2)
+		default:
+			question = bankQuestion(next)
+		}
+	}
+	if next.Answered == 0 && supportedLanguage(next.Language) {
+		if a.topicSets == nil {
+			a.topicSets = make(map[string]int)
+		}
+		a.topicSets[next.Language]++
 	}
 	next.Current = question
 	a.quiz = &next
@@ -395,28 +339,18 @@ func (a *app) showQuestion(next quiz) {
 		a.recent = make(map[string][]string)
 	}
 	a.recent[next.Language] = recent
-	if next.Answered == 0 {
-		if a.topicSets == nil {
-			a.topicSets = make(map[string]int)
-		}
-		a.topicSets[next.Language] = (next.TopicSet + 1) % len(quizTopics[next.Language])
-	}
 	if next.Number() < assessmentLength {
-		a.warmQuestions(next, next.Stage)
-		if next.Number()%2 == 0 {
-			switch next.Stage {
-			case basicQuestion, confirmBasicQuestion:
-				a.warmQuestions(next, intermediateQuestion)
-			case intermediateQuestion:
-				a.warmQuestions(next, advancedQuestion)
-			}
-		}
+		a.warmQuestions(next, next.Answered+1)
 	}
 }
 
+func mayGenerateQuestion(language string, index int) bool {
+	return language != "SQL" && (language != "Golang" || index < 2)
+}
+
 // warmQuestions requires the app mutex and never waits for the model.
-func (a *app) warmQuestions(base quiz, stages ...int) {
-	if base.Language == "SQL" || os.Getenv("SKILLBRIDGE_LLM_URL") == "" || os.Getenv("SKILLBRIDGE_LLM_MODEL") == "" {
+func (a *app) warmQuestions(base quiz, indexes ...int) {
+	if os.Getenv("SKILLBRIDGE_LLM_URL") == "" || os.Getenv("SKILLBRIDGE_LLM_MODEL") == "" {
 		return
 	}
 	if a.readyQuestions == nil {
@@ -426,28 +360,28 @@ func (a *app) warmQuestions(base quiz, stages ...int) {
 		a.warmingQuestions = make(map[questionSlot]bool)
 	}
 	var pending []int
-	for _, stage := range stages {
-		if base.Language == "Golang" && (stage == intermediateQuestion || stage == advancedQuestion) {
+	for _, index := range indexes {
+		if !mayGenerateQuestion(base.Language, index) {
 			continue
 		}
-		slot := questionSlot{base.Language, stage}
+		slot := questionSlot{base.Language, index}
 		if _, ready := a.readyQuestions[slot]; ready || a.warmingQuestions[slot] {
 			continue
 		}
 		a.warmingQuestions[slot] = true
-		pending = append(pending, stage)
+		pending = append(pending, index)
 	}
 	if len(pending) == 0 {
 		return
 	}
 	go func() {
-		for _, stage := range pending {
-			slot := questionSlot{base.Language, stage}
+		for _, index := range pending {
+			slot := questionSlot{base.Language, index}
 			a.warmModelMu.Lock()
 			a.mu.Lock()
 			recent := append([]string(nil), a.recent[base.Language]...)
 			a.mu.Unlock()
-			base.Stage = stage
+			base.Answered = index
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			question, err := generateQuestion(ctx, base, recent)
 			cancel()
@@ -472,25 +406,7 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/#assessment", http.StatusSeeOther)
 		return
 	}
-	question := quiz.Current
-	answer := r.PostFormValue("answer")
-	if question.WrittenAnswer != "" {
-		answer = r.PostFormValue("written_answer")
-	}
-	var correct bool
-	var err error
-	if question.SQL != nil {
-		a.mu.Unlock()
-		correct = question.SQL.grade(r.Context(), r.PostFormValue("sql_answer"))
-		a.mu.Lock()
-		if a.quiz != quiz {
-			a.mu.Unlock()
-			http.Redirect(w, r, "/#assessment", http.StatusSeeOther)
-			return
-		}
-	} else {
-		correct, err = question.grade(answer)
-	}
+	correct, err := quiz.Current.grade(r.PostFormValue("answer"))
 	if err != nil {
 		a.mu.Unlock()
 		http.Error(w, "Select an answer before continuing.", http.StatusBadRequest)
@@ -527,7 +443,7 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 func assessedSkills(results map[string]assessmentResult) map[string]string {
 	skills := make(map[string]string, len(results))
 	for language, result := range results {
-		if result.Version == assessmentVersionFor(language) {
+		if usableAssessment(language, result) {
 			skills[language] = result.Level
 		}
 	}

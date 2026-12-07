@@ -187,3 +187,11 @@
 - **Context** Arithmetic and output guessing did not measure the ability to write SQL queries.
 - **Choice** Ask eight increasingly difficult query tasks and compare submitted results on isolated, read-only synthetic SQLite fixtures.
 - **Why** Learners demonstrate filtering, joins, aggregation, subqueries, and window functions by producing the required rows. Equivalent SQL formulations can pass.
+
+### D20. Use progressive multiple choice and reversible completion
+
+- **When** Day 4
+- **Area** Assessment and roadmap progress
+- **Context** The participant wanted selection-based exams in every language and the ability to reopen completed steps.
+- **Choice** Apply the same foundations, intermediate, and advanced sequence to every language. Use four choices per question and add a reversible completion control to finished steps.
+- **Why** Learners can demonstrate progressively harder concepts without typing answers and correct a completion without losing work on other steps.

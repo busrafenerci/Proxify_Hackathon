@@ -11,59 +11,24 @@ import (
 	"testing"
 )
 
-func TestPracticeQuestionsCoverEveryLanguageAndStage(t *testing.T) {
+func TestBuiltInAssessmentsUseFourChoicesAtEachDifficulty(t *testing.T) {
 	for _, language := range assessmentLanguages {
-		if language == "Golang" || language == "SQL" {
-			continue
-		}
-		for stage := 0; stage < questionCount; stage++ {
-			first := practiceQuestion(language, stage, nil)
-			second := practiceQuestion(language, stage, []string{first.Prompt})
-			if len(first.Options) != 3 || first.Prompt == second.Prompt || first.FromAI {
-				t.Fatalf("unexpected practice question for %s, stage %d: %+v", language, stage, first)
-			}
-			if _, err := strconv.Atoi(first.Options[first.Correct]); err != nil {
-				t.Fatalf("invalid practice answer for %s, stage %d: %v", language, stage, err)
-			}
-		}
-	}
-}
-
-func TestQuestionCanShowImmediatelyWithoutAI(t *testing.T) {
-	t.Setenv("SKILLBRIDGE_LLM_URL", "")
-	a := app{}
-	q := quiz{Language: "Golang"}
-	a.showQuestion(q)
-	if a.quiz == nil || a.quiz.Current.Prompt == "" || a.quiz.Current.FromAI {
-		t.Fatalf("expected immediate verified practice question: %+v", a.quiz)
-	}
-	a.readyQuestions = map[questionSlot]quizQuestion{
-		{q.Language, q.Stage}: {Prompt: "Prepared question", FromAI: true},
-	}
-	a.showQuestion(q)
-	if !a.quiz.Current.FromAI || a.quiz.Current.Prompt != "Prepared question" {
-		t.Fatalf("ready AI question was not used: %+v", a.quiz.Current)
-	}
-}
-
-func TestGoPlacementUsesDistinctWrittenQuestionsForHigherLevels(t *testing.T) {
-	a := app{readyQuestions: map[questionSlot]quizQuestion{
-		{"Golang", intermediateQuestion}: {Prompt: "A multiple choice question", FromAI: true},
-	}}
-	for _, stage := range []int{intermediateQuestion, advancedQuestion} {
-		previous := ""
-		for answered := 0; answered < 4; answered++ {
-			a.showQuestion(quiz{Language: "Golang", Stage: stage, Answered: answered})
+		a := app{}
+		prompts := make(map[string]bool)
+		for answered := range assessmentLength {
+			a.showQuestion(quiz{Language: language, Answered: answered, SQLSeed: 7})
 			question := a.quiz.Current
-			if len(question.Options) != 0 || question.WrittenAnswer == "" || question.Prompt == previous {
-				t.Fatalf("expected a fresh written question, got %+v", question)
+			if question.Prompt == "" || prompts[question.Prompt] || len(question.Options) != 4 || question.FromAI {
+				t.Fatalf("unexpected question for %s at %d: %+v", language, answered+1, question)
 			}
-			previous = question.Prompt
-			if correct, err := question.grade(question.WrittenAnswer); err != nil || !correct {
-				t.Fatalf("expected to accept the verified answer, got %t, %v", correct, err)
-			}
-			if correct, _ := question.grade(""); correct {
-				t.Fatal("blank written answer scored as correct")
+			prompts[question.Prompt] = true
+			seen := make(map[string]bool)
+			for index, option := range question.Options {
+				correct, err := question.grade(strconv.Itoa(index))
+				if option == "" || seen[option] || err != nil || correct != (index == question.Correct) {
+					t.Fatalf("unexpected option for %s: %q", language, option)
+				}
+				seen[option] = true
 			}
 		}
 	}
@@ -96,7 +61,7 @@ func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
 			len(request.Messages) != 2 || !strings.Contains(request.Messages[1].Content, "Language: Python.") {
 			t.Errorf("missing selected language in model request: %+v, %v", request, err)
 		}
-		content := `{"a_question":"` + firstPrompt + `","b_correct_answer":"3","c_wrong_answer":"1","d_wrong_answer":"2"}`
+		content := `{"a_question":"` + firstPrompt + `","b_correct_answer":"3","c_wrong_answer":"1","d_wrong_answer":"2","e_wrong_answer":"4"}`
 		if len(request.Messages) == 2 {
 			_, payload, verifying := strings.Cut(request.Messages[1].Content, "Question: ")
 			if verifying {
@@ -104,7 +69,7 @@ func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
 				if err := json.Unmarshal([]byte(payload), &question); err != nil {
 					t.Error(err)
 				}
-				if len(question.Options) != 3 || !strings.Contains(payload, `"3"`) {
+				if len(question.Options) != 4 || !strings.Contains(payload, `"3"`) {
 					t.Errorf("invalid verification request: %+v", question)
 				}
 				content = `{"answer":"3"}`
@@ -126,32 +91,26 @@ func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
 	}
 }
 
-func TestAdaptiveAssessment(t *testing.T) {
+func TestPlacementUsesProgressiveDifficultyAndEvidence(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		answers []bool
-		stages  []int
+		answers [8]bool
 		level   string
 	}{
-		{"one foundation answer is insufficient", []bool{false, false, false, false, false, false, true, false}, []int{0, 0, 3, 3, 3, 3, 3, 3}, "foundations"},
-		{"foundation score mixed", []bool{false, true, false, true, true, false, false, true}, []int{0, 0, 3, 3, 3, 3, 3, 3}, "beginner"},
-		{"foundation review passes", []bool{false, true, true, true, true, true, true, false}, []int{0, 0, 3, 3, 1, 1, 1, 1}, "intermediate"},
-		{"intermediate pair missed", []bool{true, true, true, false, false, true, true, false}, []int{0, 0, 1, 1, 1, 1, 1, 1}, "beginner"},
-		{"one intermediate pair alone is insufficient", []bool{true, true, true, true, false, false, false, false}, []int{0, 0, 1, 1, 1, 1, 1, 1}, "beginner"},
-		{"advanced missed", []bool{true, true, true, true, false, true, false, false}, []int{0, 0, 1, 1, 1, 1, 2, 2}, "intermediate"},
-		{"all correct", []bool{true, true, true, true, true, true, true, true}, []int{0, 0, 1, 1, 1, 1, 2, 2}, "advanced"},
+		{"one foundation answer", [8]bool{true}, "foundations"},
+		{"one lucky advanced pair", [8]bool{false, false, false, false, false, false, true, true}, "foundations"},
+		{"two isolated intermediate answers", [8]bool{true, true, true, false, true}, "beginner"},
+		{"intermediate with advanced missed", [8]bool{true, true, true, true, false, true, false, false}, "intermediate"},
+		{"advanced pair correct", [8]bool{true, true, true, true, false, true, true, true}, "advanced"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var q quiz
 			for i, answer := range tc.answers {
-				if q.Stage != tc.stages[i] {
-					t.Fatalf("question %d was stage %d, want %d", i+1, q.Stage, tc.stages[i])
+				if q.stage() != assessmentStages[i] {
+					t.Fatalf("question %d was stage %d, want %d", i+1, q.stage(), assessmentStages[i])
 				}
 				result, done := q.answer(answer)
-				if done != (i == len(tc.answers)-1) {
-					t.Fatalf("unexpected completion state at question %d", i+1)
-				}
-				if done && (result.Level != tc.level || result.Answered != len(tc.answers)) {
+				if done != (i == len(tc.answers)-1) || (done && (result.Level != tc.level || result.Answered != len(tc.answers))) {
 					t.Fatalf("unexpected result: %+v", result)
 				}
 			}
@@ -162,7 +121,7 @@ func TestAdaptiveAssessment(t *testing.T) {
 func TestAssessmentPageRendersOnlyCurrentQuestion(t *testing.T) {
 	a := app{
 		page: template.Must(template.New("index").Parse(indexHTML)),
-		quiz: &quiz{Language: "Python", Stage: confirmBasicQuestion, Answered: 1,
+		quiz: &quiz{Language: "Python", Answered: 1,
 			Current: quizQuestion{Prompt: "Second foundations question"}},
 	}
 	page := httptest.NewRecorder()
@@ -171,5 +130,15 @@ func TestAssessmentPageRendersOnlyCurrentQuestion(t *testing.T) {
 	if !strings.Contains(body, "Second foundations question") || strings.Count(body, "<legend>") != 1 ||
 		!strings.Contains(body, "Question 2/8") || !strings.Contains(body, "1/8 answered") {
 		t.Fatalf("expected only the active question to render")
+	}
+}
+
+func TestSwitchingFormatsKeepsRecentAssessmentLevels(t *testing.T) {
+	skills := assessedSkills(map[string]assessmentResult{
+		"sql": {Level: "intermediate", Version: 3}, "golang": {Level: "beginner", Version: 2},
+		"python": {Level: "advanced", Version: 1},
+	})
+	if skills["sql"] != "intermediate" || skills["golang"] != "beginner" || skills["python"] != "" {
+		t.Fatalf("unexpected placement migration: %v", skills)
 	}
 }

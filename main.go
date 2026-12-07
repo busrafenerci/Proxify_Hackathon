@@ -160,7 +160,7 @@ func (a *app) renderPage(w http.ResponseWriter, r *http.Request, assessmentStatu
 		} else if language := profile.languageName(name); language != "" {
 			name = language
 		}
-		if result.Version != assessmentVersionFor(name) {
+		if !usableAssessment(name, result) {
 			view.Results = append(view.Results, name+" · Retake the updated assessment")
 			continue
 		}
@@ -322,12 +322,16 @@ func (a *app) complete(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	id := r.FormValue("id")
+	id := r.PostFormValue("id")
+	undo := r.PostFormValue("completed") == "false"
 	for _, step := range a.graph.plan(a.profile) {
-		if step.Done {
+		if step.Done != undo {
 			continue
 		}
 		if step.ProgressKey != id {
+			if undo {
+				continue
+			}
 			break
 		}
 		profile := a.profile
@@ -335,7 +339,11 @@ func (a *app) complete(w http.ResponseWriter, r *http.Request) {
 		for key, done := range a.profile.Done {
 			profile.Done[key] = done
 		}
-		profile.Done[id] = true
+		if undo {
+			delete(profile.Done, id)
+		} else {
+			profile.Done[id] = true
+		}
 		a.save(w, r, profile)
 		return
 	}
