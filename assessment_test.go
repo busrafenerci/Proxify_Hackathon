@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -32,15 +33,15 @@ func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
 					t.Error(err)
 				}
 				correct := []string{"def", "context", "__iter__"}
-				var answers []int
+				answers := make(map[string]string)
 				for i, question := range questions {
-					for index, option := range question.Options {
+					for _, option := range question.Options {
 						if option == correct[i] {
-							answers = append(answers, index)
+							answers[fmt.Sprintf("question_%d", i+1)] = option
 						}
 					}
 				}
-				data, _ := json.Marshal(map[string]any{"answers": answers})
+				data, _ := json.Marshal(answers)
 				content = string(data)
 			}
 		}
