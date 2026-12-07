@@ -24,8 +24,76 @@ type Profile struct {
 	Experience  string
 	CVSkills    []string
 	Goal        string
+	Language    string
 	Required    []string
 	Done        map[string]bool
+}
+
+const starterGoal = "Build a Go service that validates CSV data and reports invalid rows."
+
+func starterGoalFor(language string) string {
+	switch language {
+	case "Golang":
+		return starterGoal
+	case "SQL":
+		return "Use SQL to validate imported data and report invalid rows."
+	default:
+		return "Build a " + language + " service that validates CSV data and reports invalid rows."
+	}
+}
+
+func (p Profile) activeLanguage() string {
+	if supportedLanguage(p.Language) {
+		return p.Language
+	}
+	for _, target := range p.Required {
+		if supportedLanguage(target) {
+			return target
+		}
+	}
+	return "Golang"
+}
+
+func roadmapLanguages(profile Profile, steps []Step) []string {
+	var languages []string
+	seen := make(map[string]bool)
+	add := func(name string) {
+		id := key(name)
+		switch id {
+		case "golang", "java", "javascript", "kotlin", "python", "sql", "typescript", "php", "c#", "c++", "dart", "bash":
+			if !seen[id] {
+				languages = append(languages, name)
+				seen[id] = true
+			}
+		}
+	}
+	primary := profile.activeLanguage()
+	if hasTarget(profile.Required, primary) {
+		add(primary)
+	}
+	for _, target := range profile.Required {
+		add(target)
+	}
+	for _, step := range steps {
+		add(step.Name)
+	}
+	return languages
+}
+
+func (p Profile) withLanguage(language string) Profile {
+	previous := p.activeLanguage()
+	targets := []string{language}
+	for _, target := range p.Required {
+		if key(target) != key(previous) && key(target) != key(language) {
+			targets = append(targets, target)
+		}
+	}
+	if p.Goal == starterGoalFor(previous) {
+		p.Goal = starterGoalFor(language)
+	}
+	p.Language = language
+	p.Required = targets
+	return p
 }
 
 type Step struct {
@@ -149,6 +217,18 @@ func (g Graph) plan(profile Profile) []Step {
 		switch id {
 		case "golang":
 			tasks = []string{"Read CSV rows into Go structs.", "Report missing fields with the CSV line number."}
+		case "python":
+			tasks = []string{"Read a small input with Python and normalize each record.", "Test how the validator handles a missing value."}
+		case "java":
+			tasks = []string{"Represent the input as Java records and validate each record.", "Add a test for an invalid input."}
+		case "kotlin":
+			tasks = []string{"Model the input with a Kotlin data class and nullable fields.", "Test how the validator handles a missing value."}
+		case "javascript":
+			tasks = []string{"Parse the input into JavaScript objects and validate their fields.", "Test one successful case and one malformed input."}
+		case "typescript":
+			tasks = []string{"Define a TypeScript type for valid input.", "Add a runtime check for input with missing or invalid fields."}
+		case "sql":
+			tasks = []string{"Write a SQL query that finds rows with missing or invalid values.", "Compare the counts of valid and rejected rows."}
 		case "api":
 			tasks = []string{"Define the request and response.", "Describe how to represent successful imports and invalid rows."}
 		case "rest api":

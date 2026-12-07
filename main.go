@@ -41,7 +41,7 @@ func main() {
 	}
 	a := app{graph: newGraph(skills), page: template.Must(template.New("index").Parse(indexHTML))}
 	a.profile = Profile{
-		Goal:     "Build a Go service that validates CSV data and reports invalid rows.",
+		Goal:     starterGoal,
 		Required: []string{"Golang", "REST API", "Automation Testing"},
 		Done:     make(map[string]bool),
 	}
@@ -62,6 +62,7 @@ func main() {
 	mux.HandleFunc("GET /{$}", a.show)
 	mux.HandleFunc("POST /profile", a.update)
 	mux.HandleFunc("POST /profile/cv", a.importCV)
+	mux.HandleFunc("POST /profile/language", a.switchLanguage)
 	mux.HandleFunc("POST /complete", a.complete)
 	mux.HandleFunc("POST /coach", a.show)
 	mux.HandleFunc("POST /assessment/start", a.startQuiz)
@@ -88,7 +89,8 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, assessmentStatus st
 	view := struct {
 		Profile                            Profile
 		Status, AssessmentStatus, CVStatus string
-		Results, Languages                 []string
+		Language                           string
+		Results, Languages, PathLanguages  []string
 		TargetOptions                      []targetOption
 		Quiz                               *quiz
 		Advice                             *CoachAdvice
@@ -96,8 +98,8 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, assessmentStatus st
 		Next                               *Step
 		Completed, Minutes                 int
 	}{Profile: profile, Steps: steps,
-		Quiz: activeQuiz, Languages: assessmentLanguages, AssessmentStatus: assessmentStatus,
-		TargetOptions: a.graph.targetOptions(profile.Required)}
+		Quiz: activeQuiz, Language: profile.activeLanguage(), Languages: assessmentLanguages, AssessmentStatus: assessmentStatus,
+		TargetOptions: a.graph.targetOptions(profile.Required), PathLanguages: roadmapLanguages(profile, steps)}
 	if r.URL.Path == "/profile/cv" {
 		view.CVStatus, view.AssessmentStatus = view.AssessmentStatus, ""
 	}
@@ -170,7 +172,57 @@ func (a *app) update(w http.ResponseWriter, r *http.Request) {
 		profile.Required = a.graph.suggest(goal)
 	}
 	profile.Goal = goal
-	a.save(w, r, profile)
+	if !hasTarget(profile.Required, profile.Language) {
+		profile.Language = ""
+	}
+	if a.save(w, r, profile) && a.quiz != nil && a.quiz.Language != profile.activeLanguage() {
+		a.quiz = nil
+	}
+}
+
+func hasTarget(targets []string, name string) bool {
+	for _, target := range targets {
+		if key(target) == key(name) {
+			return true
+		}
+	}
+	return false
+}
+
+// changeLanguage requires the app mutex.
+func (a *app) changeLanguage(language string) error {
+	if a.profile.activeLanguage() == language && hasTarget(a.profile.Required, language) {
+		return nil
+	}
+	profile := a.profile.withLanguage(language)
+	if err := persist(profile); err != nil {
+		return err
+	}
+	a.profile = profile
+	if a.quiz != nil && a.quiz.Language != language {
+		a.quiz = nil
+	}
+	return nil
+}
+
+func (a *app) switchLanguage(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r) {
+		return
+	}
+	language := r.FormValue("language")
+	if !supportedLanguage(language) {
+		http.Error(w, "Select a supported language.", http.StatusBadRequest)
+		return
+	}
+	a.mu.Lock()
+	err := a.changeLanguage(language)
+	a.mu.Unlock()
+	if err != nil {
+		log.Print(err)
+		http.Error(w, "Could not save the selected language.", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/#path-title", http.StatusSeeOther)
 }
 
 func (a *app) complete(w http.ResponseWriter, r *http.Request) {

@@ -10,6 +10,35 @@ import (
 	"testing"
 )
 
+func TestSwitchingLanguageRetargetsStarterRoadmapAndKeepsProgress(t *testing.T) {
+	p := Profile{
+		Goal:     starterGoal,
+		Required: []string{"Golang", "REST API", "Docker", "JavaScript"},
+		Done:     map[string]bool{"golang": true, "api": true},
+		Skills:   map[string]string{"python": "beginner"},
+	}
+	q := p.withLanguage("Python")
+	if q.activeLanguage() != "Python" || !reflect.DeepEqual(q.Required, []string{"Python", "REST API", "Docker", "JavaScript"}) ||
+		!strings.Contains(q.Goal, "Python") {
+		t.Fatalf("unexpected Python profile: %+v", q)
+	}
+	steps := newGraph([]Skill{{ID: 1, Name: "API"}, {ID: 2, Name: "REST API", Parent: 1}}).plan(q)
+	if len(steps) != 5 || steps[0].ID != "python" || steps[0].Minutes != 25 || !steps[1].Done {
+		t.Fatalf("switch did not use the saved Python level and common progress: %+v", steps)
+	}
+	if languages := roadmapLanguages(q, steps); !reflect.DeepEqual(languages, []string{"Python", "JavaScript"}) {
+		t.Fatalf("roadmap languages did not list both goals: %v", languages)
+	}
+	back := q.withLanguage("Golang")
+	if !back.Done["golang"] || back.Goal != starterGoal {
+		t.Fatalf("Go progress or starter goal was lost: %+v", back)
+	}
+	q.Goal = "Build an internal analytics service"
+	if got := q.withLanguage("Java").Goal; got != q.Goal {
+		t.Fatalf("custom goal changed to %q", got)
+	}
+}
+
 func TestSelectedTargetsKeepOrderAndSharePrerequisites(t *testing.T) {
 	graph := newGraph([]Skill{
 		{ID: 1, Name: "API"},

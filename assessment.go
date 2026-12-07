@@ -16,6 +16,16 @@ import (
 )
 
 var assessmentLanguages = []string{"Golang", "Java", "JavaScript", "Kotlin", "Python", "SQL", "TypeScript"}
+
+func supportedLanguage(name string) bool {
+	for _, language := range assessmentLanguages {
+		if name == language {
+			return true
+		}
+	}
+	return false
+}
+
 var exerciseContexts = []string{"a booking app", "an inventory import", "a weather log", "a library catalogue", "a game scoreboard", "a delivery tracker", "an event calendar", "a sensor dashboard"}
 var errInvalidQuiz = errors.New("model returned an invalid assessment")
 
@@ -189,13 +199,7 @@ func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	language := r.FormValue("language")
-	valid := false
-	for _, supported := range assessmentLanguages {
-		if supported == language {
-			valid = true
-		}
-	}
-	if !valid {
+	if !supportedLanguage(language) {
 		http.Error(w, "Select a supported language.", http.StatusBadRequest)
 		return
 	}
@@ -208,6 +212,12 @@ func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
 	if a.generating {
 		a.mu.Unlock()
 		a.render(w, r, "An assessment is already being generated. Try again shortly.")
+		return
+	}
+	if err := a.changeLanguage(language); err != nil {
+		a.mu.Unlock()
+		log.Print(err)
+		http.Error(w, "Could not save the selected language.", http.StatusInternalServerError)
 		return
 	}
 	a.generating = true
@@ -228,6 +238,11 @@ func (a *app) prepareQuestion(w http.ResponseWriter, r *http.Request, next quiz,
 	}
 	a.mu.Lock()
 	a.generating = false
+	if a.profile.activeLanguage() != next.Language {
+		a.mu.Unlock()
+		http.Redirect(w, r, "/#path-title", http.StatusSeeOther)
+		return
+	}
 	if next.Stage == basicQuestion {
 		if a.topicSets == nil {
 			a.topicSets = make(map[string]int)

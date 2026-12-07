@@ -102,3 +102,12 @@
 - **Choice** Add a searchable multi-select backed by the official skill graph. Show common prerequisites once and explain which steps they precede.
 - **Why** The learner sees one current step while completion records remain tied to skills across target changes.
 - **Commits** Find with `git log --grep="Decision: D9" --oneline`.
+
+### D10. Switch the roadmap with the language selector
+
+- **When** Day 4
+- **Area** Planning and interface
+- **Context** Changing the assessment language left the previous language's learning path on screen.
+- **Choice** Switch the primary roadmap language as soon as the dropdown changes. Retain the other targets, skill-level estimates and completion records. List all planned languages in the roadmap header.
+- **Why** Learners see the selected language's plan immediately and can switch back to their previous progress.
+- **Commits** Find with `git log --grep="Decision: D10" --oneline`.
