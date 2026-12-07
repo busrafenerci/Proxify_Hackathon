@@ -169,5 +169,5 @@
 - **When** Day 4
 - **Area** Coaching
 - **Context** The participant wanted a clickable way to see an exercise example or result.
-- **Choice** Generate a small example alongside the exercise and put its input, solution step, and expected result in a collapsed disclosure.
+- **Choice** Generate a small example alongside the exercise and put it in a collapsed disclosure. Show the expected result when a separate model check agrees it follows from the example.
 - **Why** Learners can try the task first and reveal the example immediately when they want to compare their work.

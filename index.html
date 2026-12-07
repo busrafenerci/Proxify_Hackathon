@@ -299,7 +299,7 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
           <dl>
             <div><dt>Example input</dt><dd>{{.Example.Input}}</dd></div>
             <div><dt>One way to solve it</dt><dd>{{.Example.Approach}}</dd></div>
-            <div><dt>Expected result</dt><dd>{{.Example.Result}}</dd></div>
+            {{if .Example.Result}}<div><dt>Expected result</dt><dd>{{.Example.Result}}</dd></div>{{end}}
           </dl>
         </details>
       </div>

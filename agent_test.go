@@ -19,6 +19,14 @@ func TestCoachSuccessAndProviderFailure(t *testing.T) {
 		if r.Method != http.MethodPost {
 			t.Errorf("unexpected method %q", r.Method)
 		}
+		var request struct {
+			Format struct {
+				Schema struct{ Name string } `json:"json_schema"`
+			} `json:"response_format"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Error(err)
+		}
 		skill := "python"
 		if r.URL.Path == "/unknown" {
 			skill = "rust"
@@ -35,6 +43,12 @@ func TestCoachSuccessAndProviderFailure(t *testing.T) {
 		})
 		if r.URL.Path == "/missing-example" {
 			content = []byte(`{"skill":"python","exercise":"Validate one row","done_when":"Missing fields are rejected"}`)
+		}
+		if request.Format.Schema.Name == "coach_example_check" {
+			content = []byte(`{"verdict":"matches"}`)
+			if r.URL.Path == "/unconfirmed" {
+				content = []byte(`{"verdict":"unconfirmed"}`)
+			}
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{
 			map[string]any{"message": map[string]string{"content": string(content)}},
@@ -66,5 +80,10 @@ func TestCoachSuccessAndProviderFailure(t *testing.T) {
 		if advice, err := coach(context.Background(), profile, Step{}); err == nil || advice != nil {
 			t.Fatalf("%s returned %+v, %v", path, advice, err)
 		}
+	}
+	t.Setenv("SKILLBRIDGE_LLM_URL", srv.URL+"/unconfirmed")
+	advice, err = coach(context.Background(), profile, Step{Name: "Golang"})
+	if err != nil || advice == nil || advice.Example.Approach == "" || advice.Example.Result != "" {
+		t.Fatalf("expected an example without an unconfirmed result, got %+v, %v", advice, err)
 	}
 }
