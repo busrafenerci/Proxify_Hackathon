@@ -31,14 +31,14 @@ func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
 	defer server.Close()
 	t.Setenv("SKILLBRIDGE_LLM_URL", server.URL)
 	t.Setenv("SKILLBRIDGE_LLM_MODEL", "test")
-	q, err := generateQuiz(context.Background(), "Python", nil)
+	q, err := generateQuiz(context.Background(), "Python", nil, 0)
 	if err != nil || len(q.Questions) != 3 {
 		t.Fatalf("expected a three-question quiz, got %+v, %v", q, err)
 	}
 	if question := q.Questions[0]; question.Options[question.Correct] != "def" {
 		t.Fatalf("answer index no longer matches shuffled options: %+v", question)
 	}
-	if q, err := generateQuiz(context.Background(), "Python", []string{firstPrompt}); err == nil || q != nil {
+	if q, err := generateQuiz(context.Background(), "Python", []string{firstPrompt}, 1); err == nil || q != nil {
 		t.Fatalf("repeated question accepted: %+v, %v", q, err)
 	}
 }

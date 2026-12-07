@@ -30,6 +30,7 @@ type app struct {
 	profile    Profile
 	quiz       *quiz
 	recent     map[string][]string
+	topicSets  map[string]int
 	generating bool
 }
 

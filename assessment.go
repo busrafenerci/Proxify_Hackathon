@@ -18,6 +18,16 @@ var assessmentLanguages = []string{"Golang", "Java", "JavaScript", "Kotlin", "Py
 var exerciseContexts = []string{"a booking app", "an inventory import", "a weather log", "a library catalogue", "a game scoreboard", "a delivery tracker", "an event calendar", "a sensor dashboard"}
 var errInvalidQuiz = errors.New("model returned an invalid assessment")
 
+var quizTopics = map[string][3][3]string{
+	"Golang":     {{"zero values", "slice append", "channel close"}, {"range indexes", "map lookup", "pointer receiver method sets"}, {"type conversion", "defer evaluation", "interface containing a typed nil"}},
+	"Java":       {{"integer division", "string equality", "generic wildcards"}, {"array indexing", "exception handling", "overload resolution"}, {"boolean operators", "HashMap keys", "stream laziness"}},
+	"JavaScript": {{"strict equality", "array mapping", "promise microtasks"}, {"string interpolation", "closure scope", "async error propagation"}, {"array indexing", "object spread", "prototype lookup"}},
+	"Kotlin":     {{"val and var", "safe calls", "coroutine cancellation"}, {"string templates", "data class copy", "sealed types"}, {"range bounds", "collection mapping", "extension resolution"}},
+	"Python":     {{"list indexing", "mutable defaults", "generator exhaustion"}, {"string slicing", "dictionary lookup", "context managers"}, {"integer division", "list comprehensions", "closure late binding"}},
+	"SQL":        {{"WHERE", "LEFT JOIN", "ROW_NUMBER"}, {"ORDER BY", "GROUP BY", "NOT IN with NULL"}, {"SELECT DISTINCT", "HAVING", "correlated subqueries"}},
+	"TypeScript": {{"type annotations", "union narrowing", "conditional types"}, {"optional properties", "generic functions", "discriminated unions"}, {"literal types", "readonly properties", "mapped types"}},
+}
+
 type assessmentResult struct {
 	Score int
 	Level string
@@ -34,7 +44,7 @@ type quizQuestion struct {
 	Correct int
 }
 
-func generateQuiz(ctx context.Context, language string, recent []string) (*quiz, error) {
+func generateQuiz(ctx context.Context, language string, recent []string, topicSet int) (*quiz, error) {
 	ctx, cancel := context.WithTimeout(ctx, 75*time.Second)
 	defer cancel()
 	text := map[string]string{"type": "string"}
@@ -55,7 +65,9 @@ func generateQuiz(ctx context.Context, language string, recent []string) (*quiz,
 		},
 		"messages": []map[string]string{
 			{"role": "system", "content": `Write three short programming questions in English for the requested language. Order them introductory, intermediate, advanced. Include enough context to answer each question. Return the FULL text of each answer choice in its own field. For example: {"a_question":"What does Ruby's puts method do?","b_correct_answer":"Prints text followed by a newline","c_wrong_answer":"Reads the next line of input","d_wrong_answer":"Converts text to a number"}. The app displays the option fields verbatim. Answer choices must be actual text or code, never A, B, C or option numbers. Vary the concepts and scenarios. Use only concepts from the requested language.`},
-			{"role": "user", "content": fmt.Sprintf("Language: %s. Scenario inspiration: %s. Avoid these previous prompts: %s", language, exerciseContexts[mathrand.IntN(len(exerciseContexts))], strings.Join(recent, " | "))},
+			{"role": "user", "content": fmt.Sprintf("Language: %s. Question 1 must test %s. Question 2 must test %s. Question 3 must test %s. Scenario inspiration: %s. Avoid these previous prompts: %s",
+				language, quizTopics[language][topicSet][0], quizTopics[language][topicSet][1], quizTopics[language][topicSet][2],
+				exerciseContexts[mathrand.IntN(len(exerciseContexts))], strings.Join(recent, " | "))},
 		},
 	})
 	if err != nil {
@@ -130,12 +142,14 @@ func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
 	}
 	a.generating = true
 	recent := append([]string(nil), a.recent[language]...)
+	topicSet := a.topicSets[language]
 	a.mu.Unlock()
 	ctx, cancel := context.WithTimeout(r.Context(), 75*time.Second)
 	defer cancel()
-	next, err := generateQuiz(ctx, language, recent)
+	next, err := generateQuiz(ctx, language, recent, topicSet)
 	if errors.Is(err, errInvalidQuiz) {
-		next, err = generateQuiz(ctx, language, recent)
+		topicSet = (topicSet + 1) % len(quizTopics[language])
+		next, err = generateQuiz(ctx, language, recent, topicSet)
 	}
 	a.mu.Lock()
 	a.generating = false
@@ -149,8 +163,10 @@ func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
 		}
 		if a.recent == nil {
 			a.recent = make(map[string][]string)
+			a.topicSets = make(map[string]int)
 		}
 		a.recent[language] = recent
+		a.topicSets[language] = (topicSet + 1) % len(quizTopics[language])
 	}
 	a.mu.Unlock()
 	if err != nil {
