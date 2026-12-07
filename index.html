@@ -35,7 +35,7 @@ small,.muted{color:#485c4d}.next{background:#e9f2e4;border-radius:.6rem;padding:
 <section class="panel assessment" id="assessment" aria-labelledby="assessment-title">
   <h2 id="assessment-title">Find your level</h2>
   <p class="muted">Choose a language. Each answer guides the next question and your starting level.</p>
-  <form method="post" action="/assessment/start" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Generating questions…'">
+  <form method="post" action="/assessment/start" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Preparing first question…'">
     <label for="language">Language</label>
     <select name="language" id="language">
       {{range .Languages}}<option{{if and $.Quiz (eq $.Quiz.Language .)}} selected{{end}}>{{.}}</option>{{end}}
@@ -44,12 +44,12 @@ small,.muted{color:#485c4d}.next{background:#e9f2e4;border-radius:.6rem;padding:
   </form>
   {{if .AssessmentStatus}}<p role="status">{{.AssessmentStatus}}</p>{{end}}
   {{with .Quiz}}
-  <form id="question" method="post" action="/assessment/grade">
+  <form id="question" method="post" action="/assessment/grade" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Checking answer…'">
     <h3>{{.Language}} assessment</h3>
     <p class="muted">Question {{.Number}} · {{.StageLabel}}</p>
     <input type="hidden" name="quiz" value="{{.ID}}">
     <input type="hidden" name="stage" value="{{.Stage}}">
-    {{with .Question}}
+    {{with .Current}}
     <fieldset>
       <legend>{{.Prompt}}</legend>
       {{range $option, $text := .Options}}

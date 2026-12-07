@@ -65,3 +65,13 @@
 - **Why** Learners answer at most three questions, and a CV contributes context without assigning a proficiency level.
 - **Agent's role** Codex implemented the participant's flow and used synthetic CV content for verification.
 - **Commits** Find with `git log --grep="Decision: D5" --oneline`.
+
+### D6. Generate only the current question
+
+- **When** Day 4
+- **Area** Assessment performance
+- **Context** Learners waited for four questions even though they initially saw one and might never use the other three.
+- **Options considered** Generate a batch upfront, or generate and check the first question immediately and resolve the next topic after the learner answers.
+- **Choice** Generate on demand. Preserve the current question if generation of a follow-up fails, so the learner can retry without restarting.
+- **Why** The model spends time only on questions the learner actually reaches. The answer key is still checked before each question appears.
+- **Commits** Find with `git log --grep="Decision: D6" --oneline`.
