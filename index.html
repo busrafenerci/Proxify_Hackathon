@@ -46,6 +46,7 @@ fieldset label{font-weight:400;margin-top:.35rem}legend{font-weight:650;white-sp
 .question-options span,.question-options code{min-width:0}
 .sql-schema{margin:.6rem 0;font-size:.85rem;overflow-wrap:anywhere}
 .sql-schema summary{cursor:pointer;color:var(--indigo-text);font-weight:650}
+.question-snippet{padding:.55rem .65rem;background:#f5f5ff;border-radius:.45rem;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem}
 .cv-picker{display:flex;align-items:center;gap:.5rem .65rem;flex-wrap:wrap;margin-top:.55rem}
 .cv-browse{position:relative;display:inline-flex;align-items:center;min-height:2.3rem;padding:.35rem .65rem;border:1px solid #c5c6e6;border-radius:.5rem;color:var(--indigo-text);font-size:.88rem;font-weight:650}
 .cv-browse input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
@@ -67,6 +68,10 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 .schedule-form button{margin:0;font-size:.82rem;min-height:2.35rem}
 .schedule-status{font-size:.85rem;color:var(--muted);margin:0 0 .8rem}
 .schedule-status.is-late,.roadmap-time .is-late{color:#8a3b16}
+#study-schedule{scroll-margin-top:1rem}
+.weekly-loads{margin:.35rem 0 .85rem;font-size:.85rem;color:var(--muted)}
+.weekly-loads summary{cursor:pointer;color:var(--indigo-text);font-weight:650}
+.weekly-loads ol{padding-left:1.25rem;margin:.45rem 0}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .roadmap{list-style:none;margin:1.35rem 0 0;padding:0}
 .roadmap-step{position:relative;padding:0 0 1rem 2.3rem}
@@ -205,7 +210,8 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
       <legend>{{.Prompt}}</legend>
       {{if .FromAI}}<small>AI-generated and checked</small>{{end}}
       {{if .SQL}}
-      <details class="sql-schema" open>
+      <pre class="question-snippet"><code>{{.Snippet}}</code></pre>
+      <details class="sql-schema">
         <summary>Tables and columns</summary>
         <code>customers(id, name, region)</code><br>
         <code>orders(id, customer_id, status, total, placed_on)</code><br>
@@ -282,6 +288,7 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
   {{if .UpdatedLevel}}<p class="schedule-status" role="status">Assessment complete. Your {{.Language}} learning path now uses the <strong>{{.UpdatedLevel}}</strong> level.</p>{{end}}
   <section class="level-goal" aria-labelledby="level-goal-title">
     <h3 id="level-goal-title">{{.Language}} level goal</h3>
+    <p>Choose the level you want to reach. Each assessment shows your current level and checks it against this goal.</p>
     <p>Current level <strong>{{if .LevelGoal.Current}}{{.LevelGoal.Current}}{{else}}Not assessed{{end}}</strong></p>
     {{if .LevelGoal.Reached}}<p><strong>Target reached</strong> · Your assessment meets the {{.LevelGoal.Target}} goal.</p>
     {{else if .LevelGoal.Milestones}}
@@ -298,15 +305,16 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
       <button type="submit" class="secondary">Set target</button>
     </form>
   </section>
-  <form class="schedule-form" method="post" action="/profile/schedule">
+  <form class="schedule-form" id="study-schedule" method="post" action="/profile/schedule">
     <label for="target-date">Finish by
-      <input type="date" id="target-date" name="target_date" value="{{.Schedule.TargetDate}}" min="{{.Schedule.Today}}" required>
+      <input type="date" id="target-date" name="target_date" value="{{.Schedule.TargetDate}}" required>
     </label>
     <label for="weekly-minutes">Study minutes per week
       <input type="number" id="weekly-minutes" name="weekly_minutes" value="{{.Schedule.WeeklyMinutes}}" min="15" max="2400" required>
     </label>
     <button type="submit" class="secondary">Apply schedule</button>
   </form>
+  <p class="schedule-status" role="status">{{if .ScheduleUpdated}}Schedule updated. {{end}}Weekly budget <strong>{{.Schedule.WeeklyMinutes}} min</strong>{{if .Schedule.WeeklyLoads}} · Week 1 uses <strong>{{index .Schedule.WeeklyLoads 0}} min</strong>{{else}} · No study time left to schedule{{end}}</p>
   {{if .Schedule.FinishWeek}}
   <p class="schedule-status{{if .Schedule.BeyondTarget}} is-late{{end}}">
     Estimated finish for this path <strong>Week {{.Schedule.FinishWeek}}</strong>
@@ -314,6 +322,12 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     {{else if .Schedule.BeyondTarget}}· Exceeds your target date
     {{else}}· Fits your target date{{end}}
   </p>
+  {{if gt .Schedule.FinishWeek 1}}
+  <details class="weekly-loads">
+    <summary>Study minutes by week</summary>
+    <ol>{{range .Schedule.WeeklyLoads}}<li>{{.}} of {{$.Schedule.WeeklyMinutes}} min planned</li>{{end}}</ol>
+  </details>
+  {{end}}
   {{end}}
   {{if .Steps}}
   <div class="roadmap-summary"><strong>{{.Completed}} of {{len .Steps}} complete</strong><span>{{.Minutes}} min remaining</span></div>

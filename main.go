@@ -138,11 +138,13 @@ func (a *app) renderPage(w http.ResponseWriter, r *http.Request, assessmentStatu
 		QuestionCount                      int
 		LevelGoal                          learningLevelGoal
 		LevelOptions                       []string
+		ScheduleUpdated                    bool
 	}{Profile: profile, Steps: steps,
 		Quiz: activeQuiz, Language: language, Languages: profile.languages(), AssessmentStatus: assessmentStatus,
 		TargetOptions: targets, PathLanguages: roadmapLanguages(profile, steps), Project: project, ProjectDescription: description,
 		ExperienceOptions: experienceOptions, Schedule: planSchedule(profile.Schedule, steps, time.Now()),
-		QuestionCount: assessmentLength, LevelGoal: profile.levelGoal(language), LevelOptions: placementLevels[1:]}
+		QuestionCount: assessmentLength, LevelGoal: profile.levelGoal(language), LevelOptions: placementLevels[1:],
+		ScheduleUpdated: r.URL.Query().Get("schedule") == "updated"}
 	for _, option := range targets {
 		if option.Selected {
 			view.TargetCount++
@@ -382,7 +384,9 @@ func (a *app) save(w http.ResponseWriter, r *http.Request, profile Profile) bool
 		if !slices.ContainsFunc(a.graph.plan(profile), func(step Step) bool { return !step.Done }) {
 			target = "/#path-complete"
 		}
-	} else if r.URL.Path == "/profile/schedule" || r.URL.Path == "/profile/level-goal" {
+	} else if r.URL.Path == "/profile/schedule" {
+		target = "/?schedule=updated#study-schedule"
+	} else if r.URL.Path == "/profile/level-goal" {
 		target = "/#path-title"
 	} else if r.URL.Path == "/profile/language/custom" {
 		target = "/#learning-context"

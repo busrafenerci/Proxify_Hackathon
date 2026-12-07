@@ -17,36 +17,36 @@ func goPlacementExample(q quiz, n int) quizQuestion {
 			answer = fmt.Sprintf("%d 2", n+3)
 			wrong = []string{fmt.Sprintf("%d 2", n+1), fmt.Sprintf("%d 1", n+3), fmt.Sprintf("%d 3", n+3)}
 		case 1:
-			code = fmt.Sprintf("x := %d\nreset := func(p *int) { v := %d; p = &v }\nreset(&x)\nfmt.Print(x)", n, n+3)
-			answer = strconv.Itoa(n)
-			wrong = []string{strconv.Itoa(n + 3), "0", "It panics"}
+			code = fmt.Sprintf("x := %d\np := &x\n*p = %d\nfmt.Print(x)", n, n+3)
+			answer = strconv.Itoa(n + 3)
+			wrong = []string{strconv.Itoa(n), "0", "It panics"}
 		case 2:
 			code = fmt.Sprintf("counts := map[string]int{\"present\": %d}\ncounts[\"missing\"]++\ncount, ok := counts[\"missing\"]\nfmt.Print(count, ok, len(counts))", n)
 			answer = "1 true 2"
 			wrong = []string{"0 false 1", "1 false 1", "0 true 2"}
 		default:
-			code = fmt.Sprintf("func run() (result int) {\n    defer func() { result++ }()\n    return %d\n}\n\nfmt.Print(run())", n)
+			code = fmt.Sprintf("a := []int{%d}\nb := a\nb[0] = %d\nfmt.Print(a[0])", n, n+1)
 			answer = strconv.Itoa(n + 1)
 			wrong = []string{strconv.Itoa(n), "0", "It panics"}
 		}
 	case advancedQuestion:
 		switch variant {
 		case 0:
-			code = fmt.Sprintf("var p *int\nvar v any = p\n_, hasType := v.(*int)\nfmt.Print(v == nil, hasType, %d)", n)
-			answer = fmt.Sprintf("false true %d", n)
-			wrong = []string{fmt.Sprintf("true true %d", n), fmt.Sprintf("false false %d", n), fmt.Sprintf("true false %d", n)}
+			code = fmt.Sprintf("var value any = %d\n_, ok := value.(string)\nfmt.Print(ok)", n)
+			answer = "false"
+			wrong = []string{"true", "It panics", "It does not compile"}
 		case 1:
-			code = fmt.Sprintf("c := make(chan int, 1)\nc <- %d\nclose(c)\na, okA := <-c\nb, okB := <-c\nfmt.Print(a, okA, b, okB)", n)
-			answer = fmt.Sprintf("%d true 0 false", n)
-			wrong = []string{fmt.Sprintf("%d false 0 false", n), fmt.Sprintf("%d true 0 true", n), "The receive from the closed channel panics"}
+			code = "c := make(chan int)\nclose(c)\nv, ok := <-c\nfmt.Print(v, ok)"
+			answer = "0 false"
+			wrong = []string{"0 true", "It waits for a sender", "It panics"}
 		case 2:
-			code = fmt.Sprintf("var reads int\nfunc next() int { reads++; return reads }\n\nselect {\ncase <-make(chan int):\ncase make(chan int) <- next():\ndefault:\n    fmt.Print(reads, %d)\n}", n)
-			answer = fmt.Sprintf("1 %d", n)
-			wrong = []string{fmt.Sprintf("0 %d", n), fmt.Sprintf("2 %d", n), "It blocks indefinitely"}
+			code = fmt.Sprintf("x := %d\ndefer fmt.Print(x)\nx = %d", n, n+1)
+			answer = strconv.Itoa(n)
+			wrong = []string{strconv.Itoa(n + 1), "0", "Nothing"}
 		default:
-			code = fmt.Sprintf("type T struct{}\nfunc (*T) Run() {}\n\nvar a any = T{}\nvar b any = &T{}\n_, okA := a.(interface{ Run() })\n_, okB := b.(interface{ Run() })\nfmt.Print(okA, okB, %d)", n)
-			answer = fmt.Sprintf("false true %d", n)
-			wrong = []string{fmt.Sprintf("true true %d", n), fmt.Sprintf("false false %d", n), fmt.Sprintf("true false %d", n)}
+			code = fmt.Sprintf("xs := make([]int, 1, 1)\nys := append(xs, %d)\nys[0] = %d\nfmt.Print(xs[0])", n, n+1)
+			answer = "0"
+			wrong = []string{strconv.Itoa(n), strconv.Itoa(n + 1), "It panics"}
 		}
 	default:
 		switch variant {

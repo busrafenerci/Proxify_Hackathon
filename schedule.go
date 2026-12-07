@@ -19,8 +19,8 @@ type scheduledStep struct {
 
 type roadmapSchedule struct {
 	studySchedule
-	Today        string
 	FinishWeek   int
+	WeeklyLoads  []int
 	BeyondTarget bool
 	TargetPassed bool
 	ByStep       map[string]scheduledStep
@@ -43,8 +43,8 @@ func planSchedule(preference studySchedule, steps []Step, now time.Time) roadmap
 	}
 	availableWeeks := int(target.Sub(today)/(7*24*time.Hour)) + 1
 	result := roadmapSchedule{
-		studySchedule: preference, Today: today.Format(time.DateOnly),
-		TargetPassed: target.Before(today), ByStep: make(map[string]scheduledStep),
+		studySchedule: preference,
+		TargetPassed:  target.Before(today), ByStep: make(map[string]scheduledStep),
 	}
 	elapsed := 0
 	for _, step := range steps {
@@ -61,6 +61,9 @@ func planSchedule(preference studySchedule, steps []Step, now time.Time) roadmap
 		result.ByStep[step.ID] = scheduledStep{label, result.TargetPassed || last > availableWeeks}
 		result.FinishWeek = last
 	}
+	for remaining := elapsed; remaining > 0; remaining -= preference.WeeklyMinutes {
+		result.WeeklyLoads = append(result.WeeklyLoads, min(remaining, preference.WeeklyMinutes))
+	}
 	result.BeyondTarget = result.FinishWeek > 0 && (result.TargetPassed || result.FinishWeek > availableWeeks)
 	return result
 }
@@ -71,8 +74,8 @@ func (a *app) updateSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	target, dateErr := time.Parse(time.DateOnly, r.PostFormValue("target_date"))
 	minutes, durationErr := strconv.Atoi(r.PostFormValue("weekly_minutes"))
-	if dateErr != nil || target.Before(calendarDate(time.Now())) || durationErr != nil || minutes < 15 || minutes > 60*40 {
-		http.Error(w, "Choose a target date from today onward and 15–2400 study minutes per week.", http.StatusBadRequest)
+	if dateErr != nil || durationErr != nil || minutes < 15 || minutes > 60*40 {
+		http.Error(w, "Choose a target date and 15–2400 study minutes per week.", http.StatusBadRequest)
 		return
 	}
 	a.mu.Lock()

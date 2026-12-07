@@ -102,7 +102,7 @@ func (task sqlPlacementTask) matchesFixture(ctx context.Context, answer string, 
 	if err := conn.SetAuthorizer(authorizeSQLAssessment); err != nil {
 		return false
 	}
-	expected, ok := sqlResult(conn, task.query, task.ordered)
+	expected, ok := sqlResult(conn, task.query(task.choices[0]), task.ordered)
 	if !ok {
 		return false
 	}

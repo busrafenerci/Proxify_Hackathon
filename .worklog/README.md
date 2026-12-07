@@ -195,3 +195,11 @@
 - **Context** The participant wanted selection-based exams in every language and the ability to reopen completed steps.
 - **Choice** Apply the same foundations, intermediate, and advanced sequence to every language. Use four choices per question and add a reversible completion control to finished steps.
 - **Why** Learners can demonstrate progressively harder concepts without typing answers and correct a completion without losing work on other steps.
+
+### D21. Shorten assessment items and show the saved study allocation
+
+- **When** Day 4
+- **Area** Assessment and scheduling
+- **Context** The questions felt too hard, the level goal needed an explanation, and changing weekly minutes could leave the same finish-week label on screen.
+- **Choice** Focus questions on shorter, more common language tasks. Let SQL learners choose a missing clause. Explain the level goal and show the new budget and planned minutes by week after saving the schedule.
+- **Why** Learners can focus on the programming concept and see how much work fits in the updated study budget.

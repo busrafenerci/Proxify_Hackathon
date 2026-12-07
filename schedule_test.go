@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -31,5 +32,19 @@ func TestScheduleDistributesRemainingWorkAndFlagsDeadline(t *testing.T) {
 	updated := planSchedule(preference, steps, today)
 	if updated.FinishWeek != 1 || updated.BeyondTarget || updated.ByStep["third"].Weeks != "Week 1" {
 		t.Fatalf("completing steps should free weekly capacity: %+v", updated)
+	}
+}
+
+func TestWeeklyBudgetIsVisibleEvenWhenFinishWeekStaysTheSame(t *testing.T) {
+	today := time.Date(2026, time.December, 7, 0, 0, 0, 0, time.UTC)
+	steps := []Step{{ID: "python", Minutes: 40}}
+	before := planSchedule(studySchedule{WeeklyMinutes: 120}, steps, today)
+	after := planSchedule(studySchedule{WeeklyMinutes: 60}, steps, today)
+	if before.FinishWeek != 1 || after.FinishWeek != 1 || after.WeeklyMinutes != 60 || !slices.Equal(after.WeeklyLoads, []int{40}) {
+		t.Fatalf("expected the new budget and the same finish week, got %+v", after)
+	}
+	overdue := planSchedule(studySchedule{TargetDate: "2026-12-06", WeeklyMinutes: 15}, steps, today)
+	if !overdue.TargetPassed || !overdue.BeyondTarget || !slices.Equal(overdue.WeeklyLoads, []int{15, 15, 10}) {
+		t.Fatalf("expected the saved overdue target and recalculated weekly loads, got %+v", overdue)
 	}
 }

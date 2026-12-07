@@ -109,6 +109,7 @@ func (q *quiz) answer(correct bool) (assessmentResult, bool) {
 
 type quizQuestion struct {
 	Prompt  string `json:"a_question"`
+	Snippet string
 	Options []string
 	Correct int
 	FromAI  bool
@@ -143,7 +144,7 @@ func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQ
 			}},
 		},
 		"messages": []map[string]string{
-			{"role": "system", "content": `Write one short English multiple-choice question about the given programming language and difficulty. Foundations tests basic language syntax or types. Intermediate tests practical behavior of language features such as error handling or mutability. Advanced tests a subtle interaction of two language features such as generics, concurrency, or runtime semantics. Provide one correct choice and three plausible misconceptions. Avoid arithmetic, trivia, and repeating the answer in the prompt.`},
+			{"role": "system", "content": `Write one concise English multiple-choice question about the given language and difficulty. Test one common concept per question. Foundations tests basic syntax or types. Intermediate tests everyday behavior, such as errors or mutability. Advanced tests a common pitfall in code with at most four lines. Keep the prose under 18 words. Give one correct choice and three short, plausible alternatives. Avoid trivia, obscure language internals, and arithmetic puzzles.`},
 			{"role": "user", "content": fmt.Sprintf("Language: %s. Level: %s. Position: %d of 8. Scenario: %s.%s",
 				current.Language, current.StageLabel(), current.Number(), exerciseContexts[mathrand.IntN(len(exerciseContexts))], reference)},
 		},
@@ -162,7 +163,7 @@ func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQ
 		return quizQuestion{}, err
 	}
 	prompt := strings.TrimSpace(response.Prompt)
-	if prompt == "" || len([]rune(prompt)) > 500 {
+	if prompt == "" || len([]rune(prompt)) > 300 {
 		return quizQuestion{}, fmt.Errorf("%w: missing or long question", errInvalidQuiz)
 	}
 	for _, previous := range recent {
@@ -173,7 +174,7 @@ func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQ
 	options := []string{strings.TrimSpace(response.Correct), strings.TrimSpace(response.A), strings.TrimSpace(response.B), strings.TrimSpace(response.C)}
 	unique := make(map[string]bool)
 	for _, option := range options {
-		if option == "" || option == "A" || option == "B" || option == "C" || len([]rune(option)) > 180 ||
+		if option == "" || option == "A" || option == "B" || option == "C" || len([]rune(option)) > 100 ||
 			strings.HasPrefix(key(option), "option ") || strings.HasSuffix(option, "?") ||
 			goalWords(option) == goalWords(prompt) || unique[option] {
 			return quizQuestion{}, fmt.Errorf("%w: invalid answer options", errInvalidQuiz)

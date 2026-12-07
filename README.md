@@ -14,9 +14,9 @@ In **What are you building?**, describe a project and request a stack recommenda
 
 The first assessment sets a default target of one level up when no goal is set for that language. You can set a different **Target level** on the learning path. For a larger gap, the roadmap lists the remaining milestones and gives you a learning path at your current level. Finish its tasks to unlock **Retake assessment** at the bottom. Use **Mark incomplete** on any completed step if you need to reopen it. An updated level changes the language exercise and its time estimate, and completions for other skills and earlier levels stay saved. **Target reached** means the latest assessment meets your goal.
 
-The SQL assessment asks learners to select the query that produces the required result. It starts with filtering and sorting, continues with joins, grouping, and subqueries, and finishes with ranking and monthly trends. The test suite checks the query options against synthetic SQLite data to catch ambiguous choices.
+The SQL assessment shows a query with one missing part. Learners choose a short clause or expression, starting with filters and sorting, then joins and aggregation, and finishing with individual window functions. The test suite checks the completed query options against synthetic SQLite data to catch ambiguous choices.
 
-Set **Finish by** and **Study minutes per week** above the timeline. The two-month target and 120-minute weekly budget are editable defaults. The timeline assigns unfinished steps to rolling weeks, allows a step to span weeks, and flags work that falls beyond the target date.
+Set **Finish by** and **Study minutes per week** above the timeline. The two-month target and 120-minute weekly budget are editable defaults. **Apply schedule** shows the saved budget and minutes planned by week. The timeline assigns unfinished work to rolling weeks and flags work beyond the target date. You can revise the weekly budget after the target date has passed.
 
 ## Configure the AI coach
 
