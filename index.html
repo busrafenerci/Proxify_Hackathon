@@ -305,7 +305,8 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
       <button type="submit" class="secondary">Set target</button>
     </form>
   </section>
-  <form class="schedule-form" id="study-schedule" method="post" action="/profile/schedule">
+  <form class="schedule-form" id="study-schedule" method="post" action="/profile/schedule" data-today="{{.Schedule.Today}}" data-remaining="{{.Schedule.RemainingMinutes}}" aria-describedby="schedule-link-help">
+    <input type="hidden" name="schedule_basis" value="">
     <label for="target-date">Finish by
       <input type="date" id="target-date" name="target_date" value="{{.Schedule.TargetDate}}" required>
     </label>
@@ -314,10 +315,12 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     </label>
     <button type="submit" class="secondary">Apply schedule</button>
   </form>
+  <p class="schedule-status" id="schedule-link-help">{{if .Schedule.RemainingMinutes}}Editing either field recalculates the other from your remaining work. The estimate assumes an even spread across the week.{{else}}Finish date and weekly minutes are linked when there is work left to schedule.{{end}}</p>
+  <output class="schedule-status" id="schedule-preview" aria-live="polite"></output>
   <p class="schedule-status" role="status">{{if .ScheduleUpdated}}Schedule updated. {{end}}Weekly budget <strong>{{.Schedule.WeeklyMinutes}} min</strong>{{if .Schedule.WeeklyLoads}} · Week 1 uses <strong>{{index .Schedule.WeeklyLoads 0}} min</strong>{{else}} · No study time left to schedule{{end}}</p>
   {{if .Schedule.FinishWeek}}
   <p class="schedule-status{{if .Schedule.BeyondTarget}} is-late{{end}}">
-    Estimated finish for this path <strong>Week {{.Schedule.FinishWeek}}</strong>
+    Estimated finish for this path <strong>Week {{.Schedule.FinishWeek}}</strong> · <time datetime="{{.Schedule.FinishDate}}">{{.Schedule.FinishDate}}</time>
     {{if .Schedule.TargetPassed}}· Target date has passed
     {{else if .Schedule.BeyondTarget}}· Exceeds your target date
     {{else}}· Fits your target date{{end}}
@@ -330,7 +333,7 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
   {{end}}
   {{end}}
   {{if .Steps}}
-  <div class="roadmap-summary"><strong>{{.Completed}} of {{len .Steps}} complete</strong><span>{{.Minutes}} min remaining</span></div>
+  <div class="roadmap-summary"><strong>{{.Completed}} of {{len .Steps}} complete</strong><span>{{.Schedule.RemainingMinutes}} min remaining</span></div>
   <progress value="{{.Completed}}" max="{{len .Steps}}" aria-label="Learning path progress"></progress>
   <ol class="roadmap" aria-label="Learning roadmap">
   {{range .Steps}}
@@ -410,6 +413,34 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 </div>
 </main>
 <script>
+const scheduleForm = document.querySelector('#study-schedule');
+const targetDate = scheduleForm.elements.target_date;
+const weeklyMinutes = scheduleForm.elements.weekly_minutes;
+const scheduleBasis = scheduleForm.elements.schedule_basis;
+const schedulePreview = document.querySelector('#schedule-preview');
+const remainingMinutes = Number(scheduleForm.dataset.remaining);
+const dayMillis = 24 * 60 * 60 * 1000;
+const todayMillis = Date.parse(scheduleForm.dataset.today + 'T00:00:00Z');
+if (remainingMinutes > 0) {
+  targetDate.addEventListener('input', () => {
+    scheduleBasis.value = 'date';
+    schedulePreview.textContent = '';
+    if (!targetDate.validity.valid) return;
+    const days = Math.max(1, (targetDate.valueAsNumber - todayMillis) / dayMillis + 1);
+    const requiredMinutes = Math.ceil(remainingMinutes * 7 / days);
+    weeklyMinutes.value = Math.min(Number(weeklyMinutes.max), Math.max(Number(weeklyMinutes.min), requiredMinutes));
+    if (requiredMinutes > Number(weeklyMinutes.max)) {
+      schedulePreview.textContent = `${requiredMinutes} min/week would be needed. The limit is ${weeklyMinutes.max} min/week.`;
+    }
+  });
+  weeklyMinutes.addEventListener('input', () => {
+    scheduleBasis.value = 'minutes';
+    schedulePreview.textContent = '';
+    if (!weeklyMinutes.validity.valid) return;
+    const days = Math.ceil(remainingMinutes * 7 / weeklyMinutes.valueAsNumber);
+    targetDate.valueAsNumber = todayMillis + (days - 1) * dayMillis;
+  });
+}
 for (const form of document.querySelectorAll('form[data-pending]')) {
   form.addEventListener('submit', event => {
     const button = event.submitter ?? form.querySelector('button');

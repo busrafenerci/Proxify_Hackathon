@@ -203,3 +203,11 @@
 - **Context** The questions felt too hard, the level goal needed an explanation, and changing weekly minutes could leave the same finish-week label on screen.
 - **Choice** Focus questions on shorter, more common language tasks. Let SQL learners choose a missing clause. Explain the level goal and show the new budget and planned minutes by week after saving the schedule.
 - **Why** Learners can focus on the programming concept and see how much work fits in the updated study budget.
+
+### D22. Link the finish date to the weekly study budget
+
+- **When** Day 4
+- **Area** Scheduling
+- **Context** The participant wanted changes to either scheduling field to update the other.
+- **Choice** Use the most recently edited field and the remaining task minutes to calculate the other value. Estimate calendar dates by spreading the weekly budget evenly across the week.
+- **Why** Learners can start from either a deadline or an available weekly budget and immediately see the corresponding plan.

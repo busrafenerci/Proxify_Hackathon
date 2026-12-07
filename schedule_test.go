@@ -48,3 +48,33 @@ func TestWeeklyBudgetIsVisibleEvenWhenFinishWeekStaysTheSame(t *testing.T) {
 		t.Fatalf("expected the saved overdue target and recalculated weekly loads, got %+v", overdue)
 	}
 }
+
+func TestLinkScheduleUsesMostRecentlyEditedField(t *testing.T) {
+	today := time.Date(2026, time.December, 7, 0, 0, 0, 0, time.UTC)
+	preference := studySchedule{TargetDate: "2026-12-16", WeeklyMinutes: 90}
+	dateFirst := linkSchedule(preference, 200, today, "date")
+	if dateFirst.TargetDate != "2026-12-16" || dateFirst.WeeklyMinutes != 140 {
+		t.Fatalf("the target date should determine the required weekly budget: %+v", dateFirst)
+	}
+	minutesFirst := linkSchedule(preference, 200, today, "minutes")
+	if minutesFirst.TargetDate != "2026-12-22" || minutesFirst.WeeklyMinutes != 90 {
+		t.Fatalf("the weekly budget should determine the finish date: %+v", minutesFirst)
+	}
+	result := planSchedule(minutesFirst, []Step{{ID: "task", Minutes: 200}}, today)
+	if result.FinishDate != minutesFirst.TargetDate || result.BeyondTarget || result.FinishWeek != 3 {
+		t.Fatalf("the timeline should agree with the linked date: %+v", result)
+	}
+}
+
+func TestLinkScheduleWithNoRemainingWorkOrUnreachableDate(t *testing.T) {
+	today := time.Date(2026, time.December, 7, 0, 0, 0, 0, time.UTC)
+	preference := studySchedule{TargetDate: "2026-12-07", WeeklyMinutes: 150}
+	if got := linkSchedule(preference, 0, today, "minutes"); got != preference {
+		t.Fatalf("a completed path has no time to redistribute: %+v", got)
+	}
+	limited := linkSchedule(preference, 400, today, "date")
+	if limited.TargetDate != preference.TargetDate || limited.WeeklyMinutes != maxWeeklyMinutes ||
+		!planSchedule(limited, []Step{{ID: "task", Minutes: 400}}, today).BeyondTarget {
+		t.Fatalf("the maximum budget should still flag an unreachable date: %+v", limited)
+	}
+}

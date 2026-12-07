@@ -16,7 +16,7 @@ The first assessment sets a default target of one level up when no goal is set f
 
 The SQL assessment shows a query with one missing part. Learners choose a short clause or expression, starting with filters and sorting, then joins and aggregation, and finishing with individual window functions. The test suite checks the completed query options against synthetic SQLite data to catch ambiguous choices.
 
-Set **Finish by** and **Study minutes per week** above the timeline. The two-month target and 120-minute weekly budget are editable defaults. **Apply schedule** shows the saved budget and minutes planned by week. The timeline assigns unfinished work to rolling weeks and flags work beyond the target date. You can revise the weekly budget after the target date has passed.
+Set **Finish by** or **Study minutes per week** above the timeline. The two-month target and 120-minute weekly budget are editable defaults. Changing the date calculates the weekly minutes needed for the remaining work. Changing the minutes calculates a new finish date assuming an even spread across the week. **Apply schedule** saves the pair and shows the weekly allocation. The timeline flags work beyond the target date if the weekly budget limit cannot accommodate it.
 
 ## Configure the AI coach
 

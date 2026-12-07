@@ -133,7 +133,7 @@ func (a *app) renderPage(w http.ResponseWriter, r *http.Request, assessmentStatu
 		Project                            *projectReview
 		Steps                              []Step
 		Next                               *Step
-		Completed, Minutes, TargetCount    int
+		Completed, TargetCount             int
 		UpdatedLevel                       string
 		QuestionCount                      int
 		LevelGoal                          learningLevelGoal
@@ -178,7 +178,6 @@ func (a *app) renderPage(w http.ResponseWriter, r *http.Request, assessmentStatu
 			view.Completed++
 			continue
 		}
-		view.Minutes += steps[i].Minutes
 		if view.Next == nil {
 			view.Next = &steps[i]
 		}

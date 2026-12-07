@@ -12,6 +12,12 @@ type studySchedule struct {
 	WeeklyMinutes int
 }
 
+const (
+	minWeeklyMinutes = 15
+	maxWeeklyMinutes = 60 * 40
+	daysPerWeek      = 7
+)
+
 type scheduledStep struct {
 	Weeks        string
 	BeyondTarget bool
@@ -19,11 +25,39 @@ type scheduledStep struct {
 
 type roadmapSchedule struct {
 	studySchedule
-	FinishWeek   int
-	WeeklyLoads  []int
-	BeyondTarget bool
-	TargetPassed bool
-	ByStep       map[string]scheduledStep
+	Today            string
+	FinishDate       string
+	FinishWeek       int
+	RemainingMinutes int
+	WeeklyLoads      []int
+	BeyondTarget     bool
+	TargetPassed     bool
+	ByStep           map[string]scheduledStep
+}
+
+func divideUp(total, capacity int) int {
+	return (total + capacity - 1) / capacity
+}
+
+func studyDays(minutes, weeklyMinutes int) int {
+	return divideUp(minutes*daysPerWeek, weeklyMinutes)
+}
+
+func linkSchedule(preference studySchedule, remaining int, today time.Time, basis string) studySchedule {
+	if remaining == 0 {
+		return preference
+	}
+	switch basis {
+	case "date":
+		target, err := time.Parse(time.DateOnly, preference.TargetDate)
+		if err == nil {
+			days := max(1, int(target.Sub(today)/(24*time.Hour))+1)
+			preference.WeeklyMinutes = min(maxWeeklyMinutes, max(minWeeklyMinutes, divideUp(remaining*daysPerWeek, days)))
+		}
+	case "minutes":
+		preference.TargetDate = today.AddDate(0, 0, studyDays(remaining, preference.WeeklyMinutes)-1).Format(time.DateOnly)
+	}
+	return preference
 }
 
 func calendarDate(now time.Time) time.Time {
@@ -38,13 +72,12 @@ func planSchedule(preference studySchedule, steps []Step, now time.Time) roadmap
 		target = today.AddDate(0, 2, 0)
 		preference.TargetDate = target.Format(time.DateOnly)
 	}
-	if preference.WeeklyMinutes < 15 || preference.WeeklyMinutes > 60*40 {
+	if preference.WeeklyMinutes < minWeeklyMinutes || preference.WeeklyMinutes > maxWeeklyMinutes {
 		preference.WeeklyMinutes = 120
 	}
-	availableWeeks := int(target.Sub(today)/(7*24*time.Hour)) + 1
 	result := roadmapSchedule{
-		studySchedule: preference,
-		TargetPassed:  target.Before(today), ByStep: make(map[string]scheduledStep),
+		studySchedule: preference, Today: today.Format(time.DateOnly),
+		TargetPassed: target.Before(today), ByStep: make(map[string]scheduledStep),
 	}
 	elapsed := 0
 	for _, step := range steps {
@@ -58,13 +91,16 @@ func planSchedule(preference studySchedule, steps []Step, now time.Time) roadmap
 		if last != first {
 			label = fmt.Sprintf("Weeks %d–%d", first, last)
 		}
-		result.ByStep[step.ID] = scheduledStep{label, result.TargetPassed || last > availableWeeks}
+		finish := today.AddDate(0, 0, studyDays(elapsed, preference.WeeklyMinutes)-1)
+		result.ByStep[step.ID] = scheduledStep{label, finish.After(target)}
 		result.FinishWeek = last
+		result.FinishDate = finish.Format(time.DateOnly)
+		result.BeyondTarget = finish.After(target)
 	}
 	for remaining := elapsed; remaining > 0; remaining -= preference.WeeklyMinutes {
 		result.WeeklyLoads = append(result.WeeklyLoads, min(remaining, preference.WeeklyMinutes))
 	}
-	result.BeyondTarget = result.FinishWeek > 0 && (result.TargetPassed || result.FinishWeek > availableWeeks)
+	result.RemainingMinutes = elapsed
 	return result
 }
 
@@ -74,13 +110,24 @@ func (a *app) updateSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	target, dateErr := time.Parse(time.DateOnly, r.PostFormValue("target_date"))
 	minutes, durationErr := strconv.Atoi(r.PostFormValue("weekly_minutes"))
-	if dateErr != nil || durationErr != nil || minutes < 15 || minutes > 60*40 {
+	if dateErr != nil || durationErr != nil || minutes < minWeeklyMinutes || minutes > maxWeeklyMinutes {
 		http.Error(w, "Choose a target date and 15–2400 study minutes per week.", http.StatusBadRequest)
 		return
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	profile := a.profile
-	profile.Schedule = studySchedule{target.Format(time.DateOnly), minutes}
+	preference := studySchedule{target.Format(time.DateOnly), minutes}
+	now := time.Now()
+	previous := planSchedule(profile.Schedule, a.graph.plan(profile), now)
+	basis := r.PostFormValue("schedule_basis")
+	if basis == "" {
+		if preference.TargetDate != previous.TargetDate {
+			basis = "date"
+		} else if preference.WeeklyMinutes != previous.WeeklyMinutes {
+			basis = "minutes"
+		}
+	}
+	profile.Schedule = linkSchedule(preference, previous.RemainingMinutes, calendarDate(now), basis)
 	a.save(w, r, profile)
 }
