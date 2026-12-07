@@ -120,6 +120,9 @@ func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQ
 	if current.Stage != confirmBasicQuestion {
 		fact = topics[current.TopicSet][current.Stage]
 	}
+	if fact == "" {
+		fact = "Use a stable, documented language feature. State any assumptions needed to determine the result."
+	}
 	body, err := modelBody(map[string]any{
 		"response_format": map[string]any{
 			"type": "json_schema",
@@ -214,17 +217,18 @@ func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r) {
 		return
 	}
-	language := r.FormValue("language")
-	if !supportedLanguage(language) {
-		http.Error(w, "Select a supported language.", http.StatusBadRequest)
-		return
-	}
 	var id [16]byte
 	if _, err := rand.Read(id[:]); err != nil {
 		http.Error(w, "Could not start the assessment.", http.StatusInternalServerError)
 		return
 	}
 	a.mu.Lock()
+	language := a.profile.languageName(r.PostFormValue("language"))
+	if language == "" || language != a.profile.activeLanguage() {
+		a.mu.Unlock()
+		http.Redirect(w, r, "/#learning-context", http.StatusSeeOther)
+		return
+	}
 	if err := a.changeLanguage(language); err != nil {
 		a.mu.Unlock()
 		log.Print(err)
@@ -232,6 +236,9 @@ func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	next := quiz{ID: hex.EncodeToString(id[:]), Language: language, TopicSet: a.topicSets[language]}
+	if !a.prepareCustomQuestion(w, r, next) {
+		return
+	}
 	a.showQuestion(next)
 	a.mu.Unlock()
 	http.Redirect(w, r, "/#question", http.StatusSeeOther)
@@ -240,6 +247,45 @@ func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
 type questionSlot struct {
 	language string
 	stage    int
+}
+
+// The caller holds the mutex. A false result writes the response and releases it.
+func (a *app) prepareCustomQuestion(w http.ResponseWriter, r *http.Request, next quiz) bool {
+	if supportedLanguage(next.Language) {
+		return true
+	}
+	slot := questionSlot{next.Language, next.Stage}
+	recent := append([]string(nil), a.recent[next.Language]...)
+	if ready, ok := a.readyQuestions[slot]; ok {
+		fresh := true
+		for _, previous := range recent {
+			fresh = fresh && goalWords(previous) != goalWords(ready.Prompt)
+		}
+		if fresh {
+			return true
+		}
+	}
+	previous := a.quiz
+	a.mu.Unlock()
+	ctx, cancel := context.WithTimeout(r.Context(), 16*time.Second)
+	defer cancel()
+	question, err := generateQuestion(ctx, next, recent)
+	a.mu.Lock()
+	if a.quiz != previous || a.profile.activeLanguage() != next.Language {
+		a.mu.Unlock()
+		http.Redirect(w, r, "/#assessment", http.StatusSeeOther)
+		return false
+	}
+	if err != nil {
+		a.mu.Unlock()
+		a.render(w, r, "A checked AI question for "+next.Language+" is unavailable. Try again shortly or select another language for the assessment.")
+		return false
+	}
+	if a.readyQuestions == nil {
+		a.readyQuestions = make(map[questionSlot]quizQuestion)
+	}
+	a.readyQuestions[slot] = question
+	return true
 }
 
 // showQuestion requires the app mutex.
@@ -351,6 +397,9 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 	next := *quiz
 	result, finished := next.answer(answer == question.Correct)
 	if !finished {
+		if !a.prepareCustomQuestion(w, r, next) {
+			return
+		}
 		a.showQuestion(next)
 		a.mu.Unlock()
 		http.Redirect(w, r, "/#question", http.StatusSeeOther)

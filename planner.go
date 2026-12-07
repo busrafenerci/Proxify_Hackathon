@@ -19,15 +19,16 @@ type Graph struct {
 }
 
 type Profile struct {
-	Skills      map[string]string
-	Assessments map[string]assessmentResult
-	Experience  string
-	CVSkills    []string
-	Goal        string
-	Language    string
-	Schedule    studySchedule
-	Required    []string
-	Done        map[string]bool
+	Skills          map[string]string
+	Assessments     map[string]assessmentResult
+	Experience      string
+	CVSkills        []string
+	Goal            string
+	Language        string
+	CustomLanguages []string
+	Schedule        studySchedule
+	Required        []string
+	Done            map[string]bool
 }
 
 const starterGoal = "Build a Go service that validates CSV data and reports invalid rows."
@@ -44,15 +45,48 @@ func starterGoalFor(language string) string {
 }
 
 func (p Profile) activeLanguage() string {
-	if supportedLanguage(p.Language) {
-		return p.Language
+	if name := p.languageName(p.Language); name != "" {
+		return name
 	}
 	for _, target := range p.Required {
-		if supportedLanguage(target) {
-			return target
+		if name := p.languageName(target); name != "" {
+			return name
 		}
 	}
 	return "Golang"
+}
+
+var languagePattern = regexp.MustCompile(`^[\p{L}][\p{L}\p{N} +.#-]{0,27}$`)
+
+func (p Profile) languages() []string {
+	return append(append([]string(nil), assessmentLanguages...), p.CustomLanguages...)
+}
+
+func (p Profile) languageName(name string) string {
+	if key(name) == "go" {
+		return "Golang"
+	}
+	for _, language := range p.languages() {
+		if key(language) == key(name) {
+			return language
+		}
+	}
+	return ""
+}
+
+func (g Graph) registerLanguage(p Profile, name string) (Profile, string) {
+	name = strings.Join(strings.Fields(name), " ")
+	if existing := p.languageName(name); existing != "" {
+		return p, existing
+	}
+	if !languagePattern.MatchString(name) || len(p.CustomLanguages) >= 20 {
+		return p, ""
+	}
+	if skill, ok := g.byName[key(name)]; ok {
+		name = skill.Name
+	}
+	p.CustomLanguages = append(append([]string(nil), p.CustomLanguages...), name)
+	return p, name
 }
 
 func roadmapLanguages(profile Profile, steps []Step) []string {
@@ -60,12 +94,14 @@ func roadmapLanguages(profile Profile, steps []Step) []string {
 	seen := make(map[string]bool)
 	add := func(name string) {
 		id := key(name)
+		isLanguage := profile.languageName(name) != ""
 		switch id {
 		case "golang", "java", "javascript", "kotlin", "python", "sql", "typescript", "php", "c#", "c++", "dart", "bash":
-			if !seen[id] {
-				languages = append(languages, name)
-				seen[id] = true
-			}
+			isLanguage = true
+		}
+		if isLanguage && !seen[id] {
+			languages = append(languages, name)
+			seen[id] = true
 		}
 	}
 	primary := profile.activeLanguage()
@@ -240,6 +276,9 @@ func (g Graph) plan(profile Profile) []Step {
 			tasks = []string{"Turn the acceptance cases into table-driven tests.", "Introduce a deliberate regression and check that a test fails."}
 		case "docker":
 			tasks = []string{"Package the project in an image using a Dockerfile.", "Run the container and verify that the project still works."}
+		}
+		if profile.Goal != "" && profile.Goal != starterGoalFor(profile.activeLanguage()) {
+			tasks = []string{fmt.Sprintf("Use %s to build one small part of your project.", name), "Try a realistic input and record the expected and actual results."}
 		}
 		if level == "beginner" {
 			minutes = 25

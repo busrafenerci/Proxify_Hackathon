@@ -155,3 +155,11 @@
 - **Context** The assessment panel held a setting that also changes the learning path. The CV input displayed browser-localized control text in an English interface.
 - **Choice** Place the language selector above both panels and label its scope. Display English text for the CV control while keeping the native file picker.
 - **Why** Both panels visibly share the active language, and the CV control matches the surrounding interface.
+
+### D16. Start the learning path from a project description
+
+- **When** Day 4
+- **Area** Project guidance, assessment, and coaching
+- **Context** The participant wanted custom assessment languages, clearer target skills, and concrete guidance from a free-text project idea.
+- **Choice** Let learners register a main language and add separate target skills. Show AI language and skill recommendations for review before applying them. Put a personalized exercise and success criteria beside the current standard exercise.
+- **Why** The learner controls what goes into the plan and can see what the coach contributes at the current step.

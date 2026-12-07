@@ -76,6 +76,9 @@ func main() {
 	mux.HandleFunc("POST /profile", a.update)
 	mux.HandleFunc("POST /profile/cv", a.importCV)
 	mux.HandleFunc("POST /profile/language", a.switchLanguage)
+	mux.HandleFunc("POST /profile/language/custom", a.addLanguage)
+	mux.HandleFunc("POST /project/suggest", a.reviewProject)
+	mux.HandleFunc("POST /project/apply", a.applyProject)
 	mux.HandleFunc("POST /profile/schedule", a.updateSchedule)
 	mux.HandleFunc("POST /complete", a.complete)
 	mux.HandleFunc("POST /coach", a.show)
@@ -95,28 +98,50 @@ func (a *app) show(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) render(w http.ResponseWriter, r *http.Request, assessmentStatus string) {
+	a.renderPage(w, r, assessmentStatus, nil)
+}
+
+func (a *app) renderPage(w http.ResponseWriter, r *http.Request, assessmentStatus string, project *projectReview) {
 	a.mu.Lock()
 	profile := a.profile
 	activeQuiz := a.quiz
 	steps := a.graph.plan(profile)
 	a.mu.Unlock()
+	language := profile.activeLanguage()
+	description := profile.Goal
+	if project != nil {
+		description = project.Description
+	} else if description == starterGoalFor(language) {
+		description = ""
+	}
+	targets := a.graph.targetOptions(append(append([]string(nil), profile.Required...), profile.CustomLanguages...))
+	for i := range targets {
+		targets[i].Selected = hasTarget(profile.Required, targets[i].Name)
+	}
+	targets = slices.DeleteFunc(targets, func(option targetOption) bool { return key(option.Name) == key(language) })
 	view := struct {
 		Profile                            Profile
 		Status, AssessmentStatus, CVStatus string
-		Language                           string
+		Language, ProjectDescription       string
 		Results, Languages, PathLanguages  []string
 		ExperienceOptions                  []string
 		Schedule                           roadmapSchedule
 		TargetOptions                      []targetOption
 		Quiz                               *quiz
 		Advice                             *CoachAdvice
+		Project                            *projectReview
 		Steps                              []Step
 		Next                               *Step
-		Completed, Minutes                 int
+		Completed, Minutes, TargetCount    int
 	}{Profile: profile, Steps: steps,
-		Quiz: activeQuiz, Language: profile.activeLanguage(), Languages: assessmentLanguages, AssessmentStatus: assessmentStatus,
-		TargetOptions: a.graph.targetOptions(profile.Required), PathLanguages: roadmapLanguages(profile, steps),
+		Quiz: activeQuiz, Language: language, Languages: profile.languages(), AssessmentStatus: assessmentStatus,
+		TargetOptions: targets, PathLanguages: roadmapLanguages(profile, steps), Project: project, ProjectDescription: description,
 		ExperienceOptions: experienceOptions, Schedule: planSchedule(profile.Schedule, steps, time.Now())}
+	for _, option := range targets {
+		if option.Selected {
+			view.TargetCount++
+		}
+	}
 	if r.URL.Path == "/profile/cv" {
 		view.CVStatus, view.AssessmentStatus = view.AssessmentStatus, ""
 	}
@@ -171,8 +196,8 @@ func (a *app) update(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r) {
 		return
 	}
-	goal := strings.TrimSpace(r.FormValue("goal"))
-	if goal == "" {
+	goal := strings.TrimSpace(r.PostFormValue("goal"))
+	if r.PostForm.Has("goal") && goal == "" {
 		http.Error(w, "Enter a learning goal.", http.StatusBadRequest)
 		return
 	}
@@ -185,15 +210,18 @@ func (a *app) update(w http.ResponseWriter, r *http.Request) {
 	defer a.mu.Unlock()
 	profile := a.profile
 	if r.PostForm.Has("targets_present") {
-		requested := r.PostForm["target"]
+		requested := append([]string{profile.activeLanguage()}, r.PostForm["target"]...)
 		if r.PostFormValue("action") == "suggest" {
 			requested = append(requested, a.graph.suggest(goal)...)
 		}
-		profile.Required = a.graph.selectedTargets(requested, profile.Required)
-	} else if profile.Goal != goal {
+		knownTargets := append(append([]string{profile.activeLanguage()}, profile.Required...), profile.CustomLanguages...)
+		profile.Required = a.graph.selectedTargets(requested, knownTargets)
+	} else if goal != "" && profile.Goal != goal {
 		profile.Required = a.graph.suggest(goal)
 	}
-	profile.Goal = goal
+	if goal != "" {
+		profile.Goal = goal
+	}
 	if r.PostForm.Has("experience") {
 		profile.Experience = experience
 	}
@@ -234,12 +262,13 @@ func (a *app) switchLanguage(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r) {
 		return
 	}
-	language := r.FormValue("language")
-	if !supportedLanguage(language) {
+	a.mu.Lock()
+	language := a.profile.languageName(r.PostFormValue("language"))
+	if language == "" {
+		a.mu.Unlock()
 		http.Error(w, "Select a supported language.", http.StatusBadRequest)
 		return
 	}
-	a.mu.Lock()
 	err := a.changeLanguage(language)
 	if err == nil {
 		a.warmQuestions(quiz{Language: language, TopicSet: a.topicSets[language]}, basicQuestion)
@@ -251,6 +280,25 @@ func (a *app) switchLanguage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/#learning-context", http.StatusSeeOther)
+}
+
+func (a *app) addLanguage(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r) {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	profile, name := a.graph.registerLanguage(a.profile, r.PostFormValue("language"))
+	if name == "" {
+		http.Error(w, "Enter a language name up to 28 characters. You can add up to 20 custom languages.", http.StatusBadRequest)
+		return
+	}
+	if a.save(w, r, profile.withLanguage(name)) {
+		if a.quiz != nil && a.quiz.Language != name {
+			a.quiz = nil
+		}
+		a.warmQuestions(quiz{Language: name, TopicSet: a.topicSets[name]}, basicQuestion)
+	}
 }
 
 func (a *app) complete(w http.ResponseWriter, r *http.Request) {
@@ -290,6 +338,10 @@ func (a *app) save(w http.ResponseWriter, r *http.Request, profile Profile) bool
 	if r.URL.Path == "/complete" {
 		target = "/#current-step"
 	} else if r.URL.Path == "/profile/schedule" {
+		target = "/#path-title"
+	} else if r.URL.Path == "/profile/language/custom" {
+		target = "/#learning-context"
+	} else if r.URL.Path == "/project/apply" {
 		target = "/#path-title"
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)

@@ -21,8 +21,18 @@ h1{font-size:clamp(2.2rem,6vw,3.65rem);line-height:1.04;letter-spacing:-.065em;m
 .learning-context label{margin:0;white-space:nowrap}
 .learning-context select{width:auto;min-width:10rem}
 .learning-context button{margin:0}
+.custom-language{flex:0 0 100%;font-size:.9rem}
+.custom-language summary{width:fit-content;cursor:pointer;color:var(--indigo-text);font-weight:650}
+.custom-language form{margin-top:.5rem}
+.custom-language input{max-width:100%;padding:.48rem .6rem;border:1px solid var(--input-line);border-radius:.48rem;font:inherit}
 .layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.65fr);gap:1.2rem;align-items:start}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:1rem;padding:1.25rem}
+.project-panel{margin-bottom:1rem;scroll-margin-top:1rem}
+.project-review{margin-top:.85rem;padding:.85rem;border:1px solid #d9d7ff;border-radius:.65rem;background:#f8f8ff}
+.project-review h3{font-size:1rem;margin-bottom:.4rem}
+.project-review p{margin:.35rem 0 .6rem}
+.project-review label{margin:.65rem 0;font-weight:500}
+.project-review small{display:block;margin-left:1.45rem}
 label{display:block;font-weight:650;margin-top:.85rem}
 textarea,select{width:100%;padding:.55rem;border:1px solid var(--input-line);border-radius:.5rem;font:inherit;color:inherit;background:var(--surface)}
 textarea{display:block;margin-top:.3rem;resize:vertical}
@@ -106,20 +116,55 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     </select>
     <noscript><button type="submit">Update language</button></noscript>
   </form>
-  <p id="language-help">Applies to your assessment and learning path.</p>
+  <p id="language-help">Sets your assessment language and the main language in your learning path.</p>
+  <details class="custom-language">
+    <summary>Add custom language</summary>
+    <form method="post" action="/profile/language/custom">
+      <label for="custom-language">Language name</label>
+      <input id="custom-language" name="language" type="text" placeholder="e.g. Rust" maxlength="28" required>
+      <button type="submit" class="secondary">Add and select</button>
+    </form>
+  </details>
 </section>
 <div class="layout">
 <div>
+<section class="panel project-panel" id="project" aria-labelledby="project-title">
+  <h2 id="project-title">What are you building?</h2>
+  <form method="post" action="/project/suggest#project" data-pending="Analyzing your project…">
+    <label for="goal">Project description</label>
+    <small id="goal-help">Describe what it should do, who will use it, and any language you want to use.</small>
+    <textarea name="goal" id="goal" rows="4" maxlength="1200" placeholder="I want to build an app that lets my team book meeting rooms and checks for overlapping reservations." aria-describedby="goal-help" required>{{.ProjectDescription}}</textarea>
+    <button type="submit">Suggest a language and skills</button>
+  </form>
+  {{with .Project}}
+  <form class="project-review" method="post" action="/project/apply">
+    <input type="hidden" name="goal" value="{{.Description}}">
+    <h3>{{if .Status}}Project review{{else}}Recommended stack{{end}}</h3>
+    {{if .Status}}<p role="status">{{.Status}}</p>{{else}}
+    <input type="hidden" name="replace_targets" value="1">
+    {{if ne .Language $.Language}}
+    <label><input type="checkbox" name="project_language" value="{{.Language}}" checked> Use <strong>{{.Language}}</strong> as the main language</label>
+    {{else}}<p><strong>{{.Language}}</strong> is already your main language.</p>{{end}}
+    <p>{{.Reason}}</p>
+    {{end}}
+    {{range .Skills}}
+    <label><input type="checkbox" name="target" value="{{.Name}}" checked> {{.Name}}{{if .Reason}}<small>{{.Reason}}</small>{{end}}</label>
+    {{end}}
+    {{if not .Status}}<p class="muted">The selected skills will replace your current additional targets.</p>{{end}}
+    <button type="submit">{{if .Status}}Save project{{else}}Use this stack{{end}}</button>
+  </form>
+  {{end}}
+</section>
 <section class="panel assessment" id="assessment" aria-labelledby="assessment-title">
   <h2 id="assessment-title">Find your level</h2>
   <p class="muted">Each answer guides the next question and your starting level.</p>
-  <form method="post" action="/assessment/start" onsubmit="const button = this.querySelector('#start-quiz'); button.disabled = true; button.textContent = 'Preparing first question…';">
+  <form method="post" action="/assessment/start#assessment" data-pending="Preparing first question…">
     <input type="hidden" name="language" value="{{.Language}}">
     <button id="start-quiz">{{if .Quiz}}Generate fresh questions{{else}}Generate questions{{end}}</button>
   </form>
   {{if .AssessmentStatus}}<p role="status">{{.AssessmentStatus}}</p>{{end}}
   {{with .Quiz}}
-  <form id="question" method="post" action="/assessment/grade" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Checking answer…'">
+  <form id="question" method="post" action="/assessment/grade#assessment" data-pending="Preparing the next question…">
     <h3>{{.Language}} assessment</h3>
     <p class="muted">Question {{.Number}}/{{.Total}} · {{.StageLabel}}</p>
     <p class="muted">{{.Answered}}/{{.Total}} answered</p>
@@ -170,12 +215,10 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
       <option value="">Select an experience type</option>
       {{range .ExperienceOptions}}<option{{if eq $.Profile.Experience .}} selected{{end}}>{{.}}</option>{{end}}
     </select>
-    <label for="goal">Goal</label>
-    <small id="goal-help">Describe what you want to build or achieve.</small>
-    <textarea name="goal" id="goal" rows="2" aria-describedby="goal-help" required>{{.Profile.Goal}}</textarea>
     <input type="hidden" name="targets_present" value="1">
     <details class="target-picker" id="target-picker" open>
-      <summary>Target skills <span class="target-count" id="target-count">{{len .Profile.Required}} selected</span></summary>
+      <summary>Additional target skills <span class="target-count" id="target-count">{{.TargetCount}} selected</span></summary>
+      <small>Add frameworks, tools, or another language to your path alongside {{.Language}}.</small>
       <input class="target-search" id="target-search" type="search" placeholder="Search skills" aria-label="Search target skills">
       <div class="target-list" role="group" aria-label="Target skills">
         {{range .TargetOptions}}
@@ -186,7 +229,6 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     </details>
     <div class="actions">
       <button>Update learning path</button>
-      <button class="secondary" name="action" value="suggest">Add skills from goal</button>
     </div>
   </form>
 </section>
@@ -242,7 +284,7 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
         {{template "roadmap-tasks" .Tasks}}
       </div>
       {{with $.Advice}}
-      <div class="exercise">
+      <div class="exercise" id="coach-result" tabindex="-1" autofocus>
         <h4>Personalized exercise</h4>
         {{if .Skill}}<p><strong>Builds on</strong> {{.Skill}}</p>{{end}}
         <p>{{.Exercise}}</p>
@@ -255,10 +297,11 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
         <input type="hidden" name="id" value="{{.ID}}">
         <button type="submit" class="roadmap-action"><span class="action-check" aria-hidden="true"></span>Mark complete</button>
       </form>
-      <form method="post" action="/coach#current-step">
-        <button type="submit" class="roadmap-action secondary"><span class="action-sparkle" aria-hidden="true">✦</span>Adapt with AI coach</button>
+      <form method="post" action="/coach#current-step" data-pending="Creating an exercise…">
+        <button type="submit" class="roadmap-action secondary" aria-describedby="coach-help"><span class="action-sparkle" aria-hidden="true">✦</span>{{if $.Advice}}Try another exercise{{else}}Get an AI exercise{{end}}</button>
       </form>
     </div>
+    <p class="roadmap-reason" id="coach-help">Get an exercise for this step based on your project and skill profile, with a check to tell when you’re done.</p>
     {{if $.Status}}<p role="status">{{$.Status}}</p>{{end}}
     {{else}}
     <span class="roadmap-status">{{if .Done}}Complete{{else}}Upcoming{{end}}</span>
@@ -273,11 +316,26 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 </div>
 </main>
 <script>
+for (const form of document.querySelectorAll('form[data-pending]')) {
+  form.addEventListener('submit', event => {
+    const button = event.submitter ?? form.querySelector('button');
+    button.textContent = form.dataset.pending;
+    button.disabled = true;
+  });
+}
 const cvFile = document.querySelector('#cv');
 const cvFilename = document.querySelector('#cv-filename');
 cvFile.addEventListener('change', () => {
   cvFilename.textContent = cvFile.files[0]?.name ?? 'No file selected';
 });
+const projectReview = document.querySelector('.project-review');
+if (projectReview) {
+  const description = document.querySelector('#goal');
+  const reviewedDescription = description.value;
+  description.addEventListener('input', () => {
+    projectReview.hidden = description.value !== reviewedDescription;
+  });
+}
 const targetPicker = document.querySelector('#target-picker');
 const targetSearch = document.querySelector('#target-search');
 const targetChoices = [...targetPicker.querySelectorAll('.target-choice')];

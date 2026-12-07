@@ -43,6 +43,23 @@ func TestQuestionCanShowImmediatelyWithoutAI(t *testing.T) {
 	}
 }
 
+func TestCustomAssessmentShowsRetryInsteadOfBuiltInQuestion(t *testing.T) {
+	t.Setenv("SKILLBRIDGE_LLM_URL", "")
+	a := app{
+		page:    template.Must(template.New("index").Parse(indexHTML)),
+		profile: Profile{Language: "Ruby", CustomLanguages: []string{"Ruby"}, Required: []string{"Ruby"}},
+	}
+	page := httptest.NewRecorder()
+	a.mu.Lock()
+	if a.prepareCustomQuestion(page, httptest.NewRequest(http.MethodPost, "/assessment/start", nil), quiz{Language: "Ruby"}) {
+		a.mu.Unlock()
+		t.Fatal("an unconfigured model cannot prepare a custom-language question")
+	}
+	if a.quiz != nil || !strings.Contains(page.Body.String(), "A checked AI question for Ruby is unavailable") {
+		t.Fatal("custom assessment should offer a retry without creating a quiz")
+	}
+}
+
 func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
 	const firstPrompt = "What is the last element of [1, 2, 3] in Python?"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -42,9 +42,7 @@ func coach(ctx context.Context, profile Profile, step Step) (*CoachAdvice, error
 		}
 	}
 	sort.Strings(skills)
-	if len(skills) == 0 {
-		skills = append(skills, "")
-	}
+	skills = append(skills, "")
 	body, err := modelBody(map[string]any{
 		"response_format": map[string]any{
 			"type": "json_schema",
@@ -81,7 +79,7 @@ func coach(ctx context.Context, profile Profile, step Step) (*CoachAdvice, error
 		knownSkill = knownSkill || key(name) == advice.Skill
 	}
 	if advice.Exercise == "" || advice.DoneWhen == "" ||
-		(!knownSkill && (advice.Skill != "" || len(profile.Skills)+len(profile.CVSkills) > 0)) {
+		(!knownSkill && advice.Skill != "") {
 		return nil, errors.New("coach returned incomplete or unsupported advice")
 	}
 	return &advice, nil
