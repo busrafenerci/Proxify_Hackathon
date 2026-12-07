@@ -103,6 +103,7 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     {{with .Current}}
     <fieldset>
       <legend>{{.Prompt}}</legend>
+      <small>{{if .FromAI}}AI-generated and checked{{else}}Verified practice question{{end}}</small>
       {{range $option, $text := .Options}}
       <label class="question-options"><input type="radio" name="answer" value="{{$option}}" required> {{$text}}</label>
       {{end}}

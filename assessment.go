@@ -10,6 +10,7 @@ import (
 	"log"
 	mathrand "math/rand/v2"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -95,6 +96,7 @@ type quizQuestion struct {
 	Prompt  string `json:"a_question"`
 	Options []string
 	Correct int
+	FromAI  bool
 }
 
 func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQuestion, error) {
@@ -152,7 +154,7 @@ func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQ
 	}
 	correct := mathrand.IntN(len(options))
 	options[0], options[correct] = options[correct], options[0]
-	question := quizQuestion{prompt, options, correct}
+	question := quizQuestion{Prompt: prompt, Options: options, Correct: correct, FromAI: true}
 	if err := verifyQuestion(ctx, current.Language, fact, question); err != nil {
 		return quizQuestion{}, err
 	}
@@ -209,76 +211,104 @@ func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.mu.Lock()
-	if a.generating {
-		a.mu.Unlock()
-		a.render(w, r, "An assessment is already being generated. Try again shortly.")
-		return
-	}
 	if err := a.changeLanguage(language); err != nil {
 		a.mu.Unlock()
 		log.Print(err)
 		http.Error(w, "Could not save the selected language.", http.StatusInternalServerError)
 		return
 	}
-	a.generating = true
-	recent := append([]string(nil), a.recent[language]...)
 	next := quiz{ID: hex.EncodeToString(id[:]), Language: language, TopicSet: a.topicSets[language]}
+	a.showQuestion(next)
 	a.mu.Unlock()
-	a.prepareQuestion(w, r, next, recent)
-}
-
-func (a *app) prepareQuestion(w http.ResponseWriter, r *http.Request, next quiz, recent []string) {
-	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
-	defer cancel()
-	question, err := generateQuestion(ctx, next, recent)
-	topicCount := len(quizTopics[next.Language])
-	if errors.Is(err, errInvalidQuiz) {
-		next.TopicSet = (next.TopicSet + 1) % topicCount
-		question, err = generateQuestion(ctx, next, recent)
-	}
-	a.mu.Lock()
-	a.generating = false
-	if a.profile.activeLanguage() != next.Language {
-		a.mu.Unlock()
-		http.Redirect(w, r, "/#path-title", http.StatusSeeOther)
-		return
-	}
-	if next.Stage == basicQuestion {
-		if a.topicSets == nil {
-			a.topicSets = make(map[string]int)
-		}
-		a.topicSets[next.Language] = (next.TopicSet + 1) % topicCount
-	}
-	if err == nil {
-		next.Current = question
-		a.quiz = &next
-		recent = append(recent, question.Prompt)
-		if len(recent) > 9 {
-			recent = recent[len(recent)-9:]
-		}
-		if a.recent == nil {
-			a.recent = make(map[string][]string)
-		}
-		a.recent[next.Language] = recent
-	}
-	a.mu.Unlock()
-	if err != nil {
-		switch {
-		case errors.Is(err, errModelUnconfigured):
-			a.render(w, r, "Connect an AI model before generating questions. See Configure the AI coach in README.md.")
-		case errors.Is(err, errInvalidQuiz):
-			log.Print(err)
-			a.render(w, r, "The generated question did not pass the answer check. Try again.")
-		case errors.Is(err, context.DeadlineExceeded):
-			a.render(w, r, "The AI model took too long to respond. Try again.")
-		default:
-			a.render(w, r, "The AI model is unavailable. Check the configured model and try again.")
-		}
-		return
-	}
 	http.Redirect(w, r, "/#question", http.StatusSeeOther)
 }
 
+type questionSlot struct {
+	language string
+	stage    int
+}
+
+// showQuestion requires the app mutex.
+func (a *app) showQuestion(next quiz) {
+	slot := questionSlot{next.Language, next.Stage}
+	recent := a.recent[next.Language]
+	question, usable := a.readyQuestions[slot]
+	delete(a.readyQuestions, slot)
+	for _, previous := range recent {
+		if usable && goalWords(previous) == goalWords(question.Prompt) {
+			usable = false
+			break
+		}
+	}
+	if !usable {
+		question = practiceQuestion(next.Language, next.Stage, recent)
+	}
+	next.Current = question
+	a.quiz = &next
+	recent = append(recent, question.Prompt)
+	if len(recent) > 9 {
+		recent = recent[len(recent)-9:]
+	}
+	if a.recent == nil {
+		a.recent = make(map[string][]string)
+	}
+	a.recent[next.Language] = recent
+	switch next.Stage {
+	case basicQuestion:
+		if a.topicSets == nil {
+			a.topicSets = make(map[string]int)
+		}
+		a.topicSets[next.Language] = (next.TopicSet + 1) % len(quizTopics[next.Language])
+		a.warmQuestions(next, intermediateQuestion, confirmBasicQuestion)
+	case intermediateQuestion:
+		a.warmQuestions(next, advancedQuestion)
+	}
+}
+
+// warmQuestions requires the app mutex and never waits for the model.
+func (a *app) warmQuestions(base quiz, stages ...int) {
+	if os.Getenv("SKILLBRIDGE_LLM_URL") == "" || os.Getenv("SKILLBRIDGE_LLM_MODEL") == "" {
+		return
+	}
+	if a.readyQuestions == nil {
+		a.readyQuestions = make(map[questionSlot]quizQuestion)
+	}
+	if a.warmingQuestions == nil {
+		a.warmingQuestions = make(map[questionSlot]bool)
+	}
+	var pending []int
+	for _, stage := range stages {
+		slot := questionSlot{base.Language, stage}
+		if _, ready := a.readyQuestions[slot]; ready || a.warmingQuestions[slot] {
+			continue
+		}
+		a.warmingQuestions[slot] = true
+		pending = append(pending, stage)
+	}
+	if len(pending) == 0 {
+		return
+	}
+	go func() {
+		for _, stage := range pending {
+			slot := questionSlot{base.Language, stage}
+			a.warmModelMu.Lock()
+			a.mu.Lock()
+			recent := append([]string(nil), a.recent[base.Language]...)
+			a.mu.Unlock()
+			base.Stage = stage
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			question, err := generateQuestion(ctx, base, recent)
+			cancel()
+			a.warmModelMu.Unlock()
+			a.mu.Lock()
+			if err == nil {
+				a.readyQuestions[slot] = question
+			}
+			delete(a.warmingQuestions, slot)
+			a.mu.Unlock()
+		}
+	}()
+}
 func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r) {
 		return
@@ -288,11 +318,6 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 	if quiz == nil || quiz.ID != r.FormValue("quiz") || strconv.Itoa(quiz.Stage) != r.FormValue("stage") {
 		a.mu.Unlock()
 		http.Redirect(w, r, "/#assessment", http.StatusSeeOther)
-		return
-	}
-	if a.generating {
-		a.mu.Unlock()
-		a.render(w, r, "An assessment question is already being generated. Try again shortly.")
 		return
 	}
 	question := quiz.Current
@@ -305,10 +330,9 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 	next := *quiz
 	result, finished := next.answer(answer == question.Correct)
 	if !finished {
-		a.generating = true
-		recent := append([]string(nil), a.recent[next.Language]...)
+		a.showQuestion(next)
 		a.mu.Unlock()
-		a.prepareQuestion(w, r, next, recent)
+		http.Redirect(w, r, "/#question", http.StatusSeeOther)
 		return
 	}
 	defer a.mu.Unlock()
@@ -321,6 +345,7 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 	profile.Skills = assessedSkills(profile.Assessments)
 	if a.save(w, r, profile) {
 		a.quiz = nil
+		a.warmQuestions(*quiz, basicQuestion)
 	}
 }
 

@@ -6,9 +6,42 @@ import (
 	"html/template"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 )
+
+func TestPracticeQuestionsCoverEveryLanguageAndStage(t *testing.T) {
+	for _, language := range assessmentLanguages {
+		for stage := 0; stage < questionCount; stage++ {
+			first := practiceQuestion(language, stage, nil)
+			second := practiceQuestion(language, stage, []string{first.Prompt})
+			if len(first.Options) != 3 || first.Prompt == second.Prompt || first.FromAI {
+				t.Fatalf("unexpected practice question for %s, stage %d: %+v", language, stage, first)
+			}
+			if _, err := strconv.Atoi(first.Options[first.Correct]); err != nil {
+				t.Fatalf("invalid practice answer for %s, stage %d: %v", language, stage, err)
+			}
+		}
+	}
+}
+
+func TestQuestionCanShowImmediatelyWithoutAI(t *testing.T) {
+	t.Setenv("SKILLBRIDGE_LLM_URL", "")
+	a := app{}
+	q := quiz{Language: "Golang"}
+	a.showQuestion(q)
+	if a.quiz == nil || a.quiz.Current.Prompt == "" || a.quiz.Current.FromAI {
+		t.Fatalf("expected immediate verified practice question: %+v", a.quiz)
+	}
+	a.readyQuestions = map[questionSlot]quizQuestion{
+		{q.Language, q.Stage}: {Prompt: "Prepared question", FromAI: true},
+	}
+	a.showQuestion(q)
+	if !a.quiz.Current.FromAI || a.quiz.Current.Prompt != "Prepared question" {
+		t.Fatalf("ready AI question was not used: %+v", a.quiz.Current)
+	}
+}
 
 func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
 	const firstPrompt = "What is the last element of [1, 2, 3] in Python?"

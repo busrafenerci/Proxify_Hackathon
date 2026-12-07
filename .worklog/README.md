@@ -111,3 +111,12 @@
 - **Choice** Switch the primary roadmap language as soon as the dropdown changes. Retain the other targets, skill-level estimates and completion records. List all planned languages in the roadmap header.
 - **Why** Learners see the selected language's plan immediately and can switch back to their previous progress.
 - **Commits** Find with `git log --grep="Decision: D10" --oneline`.
+
+### D11. Keep model calls off the question request path
+
+- **When** Day 4
+- **Area** Assessment performance
+- **Context** Generating one question still made the learner wait for two model calls.
+- **Choice** Prefetch and check AI questions in the background. Use a question with a computed answer when the relevant AI question is still being prepared.
+- **Why** A learner can start and advance immediately. The page identifies the source of the question and keeps the adaptive scoring.
+- **Commits** Find with `git log --grep="Decision: D11" --oneline`.

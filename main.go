@@ -24,14 +24,16 @@ var indexHTML string
 const profileFile = "profile.json"
 
 type app struct {
-	graph      Graph
-	page       *template.Template
-	mu         sync.Mutex
-	profile    Profile
-	quiz       *quiz
-	recent     map[string][]string
-	topicSets  map[string]int
-	generating bool
+	graph            Graph
+	page             *template.Template
+	mu               sync.Mutex
+	profile          Profile
+	quiz             *quiz
+	recent           map[string][]string
+	topicSets        map[string]int
+	warmModelMu      sync.Mutex
+	readyQuestions   map[questionSlot]quizQuestion
+	warmingQuestions map[questionSlot]bool
 }
 
 func main() {
@@ -58,6 +60,9 @@ func main() {
 		a.profile.Done = make(map[string]bool)
 	}
 	a.profile.Skills = assessedSkills(a.profile.Assessments)
+	a.mu.Lock()
+	a.warmQuestions(quiz{Language: a.profile.activeLanguage()}, basicQuestion)
+	a.mu.Unlock()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", a.show)
 	mux.HandleFunc("POST /profile", a.update)
@@ -216,6 +221,9 @@ func (a *app) switchLanguage(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	err := a.changeLanguage(language)
+	if err == nil {
+		a.warmQuestions(quiz{Language: language, TopicSet: a.topicSets[language]}, basicQuestion)
+	}
 	a.mu.Unlock()
 	if err != nil {
 		log.Print(err)
