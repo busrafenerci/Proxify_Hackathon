@@ -5,27 +5,26 @@ Short summary
 Test your starting level with AI-generated programming questions and get a practical learning path for your next project.
 
 Full description
-SkillBridge starts with an AI-generated assessment for the developer's chosen
-language. The learner sees one question at a time and the next question depends
-on their answer. The result shapes the depth of the learning path. A CV import
-can suggest skills while the assessment determines their level. SkillBridge uses
-the Proxify skill graph to identify missing prerequisites and build an ordered
-learning path with estimated times. Developers can edit the target skills, mark
-steps complete and keep their progress when they change the plan.
+SkillBridge helps developers build a practical learning path from their current
+skills, experience, and project goal. An optional CV import extracts skill names
+locally. The learner can record their experience type and take an adaptive
+six-question assessment with one question at a time and a visible progress
+counter. AI questions are generated and checked
+in the background. When a checked question is unavailable, the app immediately
+shows a practice question with a computed answer.
 
-The AI coach adapts the current exercise using a skill from the developer’s
-profile. In the sample scenario, a Python and SQL developer learning Go can
-translate a familiar pytest validation case into a Go table-driven test. The
-interface shows the standard exercise, the suggested adaptation and how to
-tell when the exercise is complete. If the AI provider is unavailable, the
-standard exercise and progress controls remain usable and saved assessment results
-stay available.
+SkillBridge uses the Proxify skill graph to find and explain missing
+prerequisites. Learners can combine several target skills on one timeline and
+keep completed steps when they switch languages or change goals. The AI coach
+uses the learner's profile to adapt the current exercise and suggest a testable
+completion criterion. The standard exercise and progress controls remain
+available during provider errors.
 
 Stack built in
-Go, Go standard library (net/http, html/template), and local JSON persistence.
+Go, server-rendered HTML, local JSON persistence, dslipak/pdf, and a configurable OpenAI-compatible model.
 
 Repository link
-[Add the URL of the public GitHub repository after publishing.]
+https://github.com/busrafenerci/Proxify_Hackathon
 
 Demo video
 [Add the URL of the hosted screen recording. The timed outline is in README.md.]

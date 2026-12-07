@@ -90,11 +90,12 @@ func TestAdaptiveAssessment(t *testing.T) {
 		stages  []int
 		level   string
 	}{
-		{"both foundation questions missed", []bool{false, false}, []int{0, 3}, "foundations"},
-		{"foundation confirmed", []bool{false, true}, []int{0, 3}, "beginner"},
-		{"intermediate missed", []bool{true, false}, []int{0, 1}, "beginner"},
-		{"advanced missed", []bool{true, true, false}, []int{0, 1, 2}, "intermediate"},
-		{"all correct", []bool{true, true, true}, []int{0, 1, 2}, "advanced"},
+		{"foundation questions missed", []bool{false, false, false, false, false, false}, []int{0, 0, 3, 3, 3, 3}, "foundations"},
+		{"foundation score mixed", []bool{false, true, false, true, true, false}, []int{0, 0, 3, 3, 3, 3}, "beginner"},
+		{"foundation review passes", []bool{false, true, true, true, true, true}, []int{0, 0, 3, 3, 1, 1}, "intermediate"},
+		{"intermediate missed", []bool{true, true, true, false, false, true}, []int{0, 0, 1, 1, 1, 1}, "beginner"},
+		{"advanced missed", []bool{true, true, true, true, false, true}, []int{0, 0, 1, 1, 2, 2}, "intermediate"},
+		{"all correct", []bool{true, true, true, true, true, true}, []int{0, 0, 1, 1, 2, 2}, "advanced"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var q quiz
@@ -123,7 +124,8 @@ func TestAssessmentPageRendersOnlyCurrentQuestion(t *testing.T) {
 	page := httptest.NewRecorder()
 	a.show(page, httptest.NewRequest(http.MethodGet, "/", nil))
 	body := page.Body.String()
-	if !strings.Contains(body, "Second foundations question") || strings.Count(body, "<legend>") != 1 {
+	if !strings.Contains(body, "Second foundations question") || strings.Count(body, "<legend>") != 1 ||
+		!strings.Contains(body, "Question 2/6") || !strings.Contains(body, "1/6 answered") {
 		t.Fatalf("expected only the active question to render")
 	}
 }

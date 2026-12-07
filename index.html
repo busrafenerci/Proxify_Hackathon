@@ -97,9 +97,11 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
   {{with .Quiz}}
   <form id="question" method="post" action="/assessment/grade" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Checking answer…'">
     <h3>{{.Language}} assessment</h3>
-    <p class="muted">Question {{.Number}} · {{.StageLabel}}</p>
+    <p class="muted">Question {{.Number}}/{{.Total}} · {{.StageLabel}}</p>
+    <p class="muted">{{.Answered}}/{{.Total}} answered</p>
+    <progress value="{{.Answered}}" max="{{.Total}}" aria-label="Assessment progress"></progress>
     <input type="hidden" name="quiz" value="{{.ID}}">
-    <input type="hidden" name="stage" value="{{.Stage}}">
+    <input type="hidden" name="question" value="{{.Number}}">
     {{with .Current}}
     <fieldset>
       <legend>{{.Prompt}}</legend>
@@ -133,6 +135,11 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
   <ul>{{range .Profile.CVSkills}}<li>{{.}}</li>{{end}}</ul>
   {{end}}
   <form method="post" action="/profile">
+    <label for="experience">Where have you used your skills? (optional)</label>
+    <select id="experience" name="experience">
+      <option value="">Select an experience type</option>
+      {{range .ExperienceOptions}}<option{{if eq $.Profile.Experience .}} selected{{end}}>{{.}}</option>{{end}}
+    </select>
     <label for="goal">Goal</label>
     <small id="goal-help">Describe what you want to build or achieve.</small>
     <textarea name="goal" id="goal" rows="2" aria-describedby="goal-help" required>{{.Profile.Goal}}</textarea>

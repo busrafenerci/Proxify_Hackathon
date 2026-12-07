@@ -57,14 +57,18 @@ const (
 	questionCount
 )
 
+const assessmentLength = 6
+
 type quiz struct {
 	ID, Language           string
 	Current                quizQuestion
 	TopicSet               int
 	Stage, Score, Answered int
+	PairCorrect, Level     int
 }
 
 func (q quiz) Number() int { return q.Answered + 1 }
+func (q quiz) Total() int  { return assessmentLength }
 
 func (q quiz) StageLabel() string {
 	return [questionCount]string{"Foundations", "Intermediate", "Advanced", "Foundations check"}[q.Stage]
@@ -74,21 +78,31 @@ func (q *quiz) answer(correct bool) (assessmentResult, bool) {
 	q.Answered++
 	if correct {
 		q.Score++
-	}
-	switch q.Stage {
-	case basicQuestion:
-		q.Stage = confirmBasicQuestion
-		if correct {
-			q.Stage = intermediateQuestion
+		q.PairCorrect++
+		if q.Level == 0 && (q.Stage == basicQuestion || q.Stage == confirmBasicQuestion) {
+			q.Level = 1
 		}
+	}
+	if q.Answered%2 == 0 {
+		if q.PairCorrect == 2 {
+			switch q.Stage {
+			case basicQuestion, confirmBasicQuestion:
+				q.Stage = intermediateQuestion
+			case intermediateQuestion:
+				q.Level = 2
+				q.Stage = advancedQuestion
+			case advancedQuestion:
+				q.Level = 3
+			}
+		} else if q.Stage == basicQuestion {
+			q.Stage = confirmBasicQuestion
+		}
+		q.PairCorrect = 0
+	}
+	if q.Answered < assessmentLength {
 		return assessmentResult{}, false
-	case intermediateQuestion:
-		if correct {
-			q.Stage = advancedQuestion
-			return assessmentResult{}, false
-		}
 	}
-	level := [4]string{"foundations", "beginner", "intermediate", "advanced"}[q.Score]
+	level := [4]string{"foundations", "beginner", "intermediate", "advanced"}[q.Level]
 	return assessmentResult{Score: q.Score, Answered: q.Answered, Level: level}, true
 }
 
@@ -253,15 +267,22 @@ func (a *app) showQuestion(next quiz) {
 		a.recent = make(map[string][]string)
 	}
 	a.recent[next.Language] = recent
-	switch next.Stage {
-	case basicQuestion:
+	if next.Answered == 0 {
 		if a.topicSets == nil {
 			a.topicSets = make(map[string]int)
 		}
 		a.topicSets[next.Language] = (next.TopicSet + 1) % len(quizTopics[next.Language])
-		a.warmQuestions(next, intermediateQuestion, confirmBasicQuestion)
-	case intermediateQuestion:
-		a.warmQuestions(next, advancedQuestion)
+	}
+	if next.Number() < assessmentLength {
+		a.warmQuestions(next, next.Stage)
+		if next.Number()%2 == 0 {
+			switch next.Stage {
+			case basicQuestion, confirmBasicQuestion:
+				a.warmQuestions(next, intermediateQuestion)
+			case intermediateQuestion:
+				a.warmQuestions(next, advancedQuestion)
+			}
+		}
 	}
 }
 
@@ -315,7 +336,7 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	quiz := a.quiz
-	if quiz == nil || quiz.ID != r.FormValue("quiz") || strconv.Itoa(quiz.Stage) != r.FormValue("stage") {
+	if quiz == nil || quiz.ID != r.FormValue("quiz") || strconv.Itoa(quiz.Number()) != r.FormValue("question") {
 		a.mu.Unlock()
 		http.Redirect(w, r, "/#assessment", http.StatusSeeOther)
 		return

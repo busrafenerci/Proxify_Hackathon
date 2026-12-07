@@ -4,9 +4,9 @@
 |---|---|
 | Stack | Go |
 | Interface | Server-rendered web UI |
-| Coding agent | Codex |
+| Coding agent | Codex (GPT-6.2 Sol) |
 | Product LLM | Qwen2.5 Instruct locally via llama.cpp, or a compatible endpoint |
-| Extensions | None yet |
+| Extensions | CV skill import, adaptive assessment, and multi-language roadmap |
 
 ## Decisions
 
@@ -120,3 +120,21 @@
 - **Choice** Prefetch and check AI questions in the background. Use a question with a computed answer when the relevant AI question is still being prepared.
 - **Why** A learner can start and advance immediately. The page identifies the source of the question and keeps the adaptive scoring.
 - **Commits** Find with `git log --grep="Decision: D11" --oneline`.
+
+### D12. Record experience without a free-text profile
+
+- **When** Day 4
+- **Area** Onboarding and delivery
+- **Context** The profile must store experience. The participant wanted CV-based onboarding and fewer manual fields.
+- **Choice** Keep local CV skill extraction and add an optional structured experience type. Use this context in coaching without assigning a proficiency level.
+- **Why** The profile can represent practical experience without storing the CV or requiring personal prose.
+- **Commits** Find with `git log --grep="Decision: D12" --oneline`.
+
+### D13. Use six questions with a visible progress counter
+
+- **When** Day 4
+- **Area** Assessment
+- **Context** The participant wanted more evidence than a three-question quiz and a clear answered count.
+- **Choice** Ask six questions in pairs. Advance to the next difficulty after two correct answers in the same pair, otherwise keep the current difficulty.
+- **Why** A learner who is ready can explore all three levels, and a learner who needs foundations gets more practice at that level.
+- **Commits** Find with `git log --grep="Decision: D13" --oneline`.

@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -22,6 +23,13 @@ var skillsJSON []byte
 var indexHTML string
 
 const profileFile = "profile.json"
+
+var experienceOptions = []string{
+	"No hands-on experience yet",
+	"Coursework or guided practice",
+	"Personal or open-source projects",
+	"Professional projects",
+}
 
 type app struct {
 	graph            Graph
@@ -96,6 +104,7 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, assessmentStatus st
 		Status, AssessmentStatus, CVStatus string
 		Language                           string
 		Results, Languages, PathLanguages  []string
+		ExperienceOptions                  []string
 		TargetOptions                      []targetOption
 		Quiz                               *quiz
 		Advice                             *CoachAdvice
@@ -104,7 +113,8 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, assessmentStatus st
 		Completed, Minutes                 int
 	}{Profile: profile, Steps: steps,
 		Quiz: activeQuiz, Language: profile.activeLanguage(), Languages: assessmentLanguages, AssessmentStatus: assessmentStatus,
-		TargetOptions: a.graph.targetOptions(profile.Required), PathLanguages: roadmapLanguages(profile, steps)}
+		TargetOptions: a.graph.targetOptions(profile.Required), PathLanguages: roadmapLanguages(profile, steps),
+		ExperienceOptions: experienceOptions}
 	if r.URL.Path == "/profile/cv" {
 		view.CVStatus, view.AssessmentStatus = view.AssessmentStatus, ""
 	}
@@ -164,6 +174,11 @@ func (a *app) update(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Enter a learning goal.", http.StatusBadRequest)
 		return
 	}
+	experience := r.PostFormValue("experience")
+	if experience != "" && !slices.Contains(experienceOptions, experience) {
+		http.Error(w, "Select an experience option from the list.", http.StatusBadRequest)
+		return
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	profile := a.profile
@@ -177,6 +192,9 @@ func (a *app) update(w http.ResponseWriter, r *http.Request) {
 		profile.Required = a.graph.suggest(goal)
 	}
 	profile.Goal = goal
+	if r.PostForm.Has("experience") {
+		profile.Experience = experience
+	}
 	if !hasTarget(profile.Required, profile.Language) {
 		profile.Language = ""
 	}
