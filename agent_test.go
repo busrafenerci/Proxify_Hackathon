@@ -27,7 +27,15 @@ func TestCoachSuccessAndProviderFailure(t *testing.T) {
 			Skill:    skill,
 			Exercise: "Port your pytest blank-field case to a Go table-driven test.",
 			DoneWhen: "The test checks that the error includes the CSV line number.",
+			Example: CoachExample{
+				Input:    "CSV row 3: Ada,",
+				Approach: "Pass row 3 to the validator and compare the returned error text.",
+				Result:   "Line 3: email is required",
+			},
 		})
+		if r.URL.Path == "/missing-example" {
+			content = []byte(`{"skill":"python","exercise":"Validate one row","done_when":"Missing fields are rejected"}`)
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{
 			map[string]any{"message": map[string]string{"content": string(content)}},
 		}})
@@ -47,12 +55,13 @@ func TestCoachSuccessAndProviderFailure(t *testing.T) {
 	}
 	page := httptest.NewRecorder()
 	a.show(page, httptest.NewRequest(http.MethodPost, "/coach", nil))
-	for _, label := range []string{"Standard exercise", "Personalized exercise", "pytest blank-field", "Done when"} {
+	for _, label := range []string{"Standard exercise", "Personalized exercise", "pytest blank-field", "Done when",
+		`<details class="worked-example">`, "Show worked example", "CSV row 3: Ada,", "Line 3: email is required"} {
 		if !strings.Contains(page.Body.String(), label) {
 			t.Errorf("coach page missing %q", label)
 		}
 	}
-	for _, path := range []string{"/down", "/unknown"} {
+	for _, path := range []string{"/down", "/unknown", "/missing-example"} {
 		t.Setenv("SKILLBRIDGE_LLM_URL", srv.URL+path)
 		if advice, err := coach(context.Background(), profile, Step{}); err == nil || advice != nil {
 			t.Fatalf("%s returned %+v, %v", path, advice, err)

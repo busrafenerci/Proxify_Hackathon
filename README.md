@@ -16,7 +16,7 @@ Set **Finish by** and **Study minutes per week** above the timeline. The two-mon
 
 ## Configure the AI coach
 
-Set `SKILLBRIDGE_LLM_URL` to your provider's full OpenAI-compatible Chat Completions endpoint and `SKILLBRIDGE_LLM_MODEL` to its model name. Use a provider that supports JSON Schema structured outputs. Set `SKILLBRIDGE_LLM_KEY` when the provider requires a token. **Suggest a language and skills** sends the project description and skill catalog to the provider. **Get an AI exercise** sends the project, skill profile, and current roadmap step. The result appears next to the standard exercise and shows how to check the result. The standard exercise and progress controls remain usable when the provider is unavailable.
+Set `SKILLBRIDGE_LLM_URL` to your provider's full OpenAI-compatible Chat Completions endpoint and `SKILLBRIDGE_LLM_MODEL` to its model name. Use a provider that supports JSON Schema structured outputs. Set `SKILLBRIDGE_LLM_KEY` when the provider requires a token. **Suggest a language and skills** sends the project description and skill catalog to the provider. **Get an AI exercise** sends the project, skill profile, and current roadmap step. The exercise appears next to the standard exercise. Click **Show worked example** to see a sample input, solution step, and expected result. The standard exercise and progress controls remain usable when the provider is unavailable.
 
 For a local model, run the [llama.cpp server](https://github.com/ggml-org/llama.cpp) with a [Qwen2.5 Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) file. For example, after downloading both, use PowerShell in the project directory:
 

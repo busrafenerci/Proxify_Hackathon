@@ -163,3 +163,11 @@
 - **Context** The participant wanted custom assessment languages, clearer target skills, and concrete guidance from a free-text project idea.
 - **Choice** Let learners register a main language and add separate target skills. Show AI language and skill recommendations for review before applying them. Put a personalized exercise and success criteria beside the current standard exercise.
 - **Why** The learner controls what goes into the plan and can see what the coach contributes at the current step.
+
+### D17. Reveal a worked example inside the AI exercise
+
+- **When** Day 4
+- **Area** Coaching
+- **Context** The participant wanted a clickable way to see an exercise example or result.
+- **Choice** Generate a small example alongside the exercise and put its input, solution step, and expected result in a collapsed disclosure.
+- **Why** Learners can try the task first and reveal the example immediately when they want to compare their work.

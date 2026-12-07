@@ -91,6 +91,11 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 .comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.75rem;margin:.75rem 0}
 .exercise{background:#f8f8ff;border:1px solid #e4e3f6;border-radius:.55rem;padding:.8rem;overflow-wrap:anywhere}
 .exercise h4{margin:0 0 .4rem}.exercise p:last-child{margin-bottom:0}progress{width:100%;accent-color:var(--indigo)}
+.worked-example{margin-top:.75rem;padding-top:.6rem;border-top:1px solid var(--line);font-size:.9rem}
+.worked-example summary{color:var(--indigo-text);cursor:pointer;font-weight:650}
+.worked-example dl{display:grid;gap:.45rem;margin:.65rem 0 0}
+.worked-example dt{font-weight:650}
+.worked-example dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .target-picker{margin-top:1rem;border:1px solid var(--line);border-radius:.65rem;padding:.7rem .8rem}
 .target-picker summary{color:var(--ink);font-weight:650;cursor:pointer}
 .target-count{font-size:.8rem;font-weight:500;color:var(--muted);margin-left:.35rem}
@@ -289,6 +294,14 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
         {{if .Skill}}<p><strong>Builds on</strong> {{.Skill}}</p>{{end}}
         <p>{{.Exercise}}</p>
         <p><strong>Done when</strong> {{.DoneWhen}}</p>
+        <details class="worked-example">
+          <summary>Show worked example</summary>
+          <dl>
+            <div><dt>Example input</dt><dd>{{.Example.Input}}</dd></div>
+            <div><dt>One way to solve it</dt><dd>{{.Example.Approach}}</dd></div>
+            <div><dt>Expected result</dt><dd>{{.Example.Result}}</dd></div>
+          </dl>
+        </details>
       </div>
       {{end}}
     </div>
