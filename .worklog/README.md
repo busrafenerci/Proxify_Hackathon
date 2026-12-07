@@ -5,7 +5,7 @@
 | Stack | Go |
 | Interface | Server-rendered web UI |
 | Coding agent | Codex |
-| Product LLM | Configurable OpenAI-compatible endpoint |
+| Product LLM | Qwen2.5 Instruct locally via llama.cpp, or a compatible endpoint |
 | Extensions | None yet |
 
 ## Decisions
@@ -19,7 +19,7 @@
 - **Choice** Generate and persist the path in Go. Let the LLM tailor the next task to the developer's experience.
 - **Why** The route and completion status remain predictable. A smaller coach request still shows what the model contributes.
 - **Agent's role** The participant approved the SkillBridge direction and requested staged development. Codex implemented the graph-based prototype.
-- **Commits** Find with `git log --grep="Decision: D1" --oneline`.
+- **Commits** `4b04a49`
 - **Looking back** A larger product could add more tailored exercises and evaluate how often the suggestions improve the standard tasks.
 
 ### D2. Show the transfer from an existing skill
@@ -31,4 +31,15 @@
 - **Choice** Show both exercises and check that the model names a skill present in the profile.
 - **Why** Viewers can see how existing experience changes the exercise. Invalid advice follows the same fallback as a provider error.
 - **Agent's role** Codex proposed and implemented the transfer example after the participant agreed to continue with it.
-- **Commits** Find with `git log --grep="Decision: D2" --oneline`.
+- **Commits** `4b04a49`
+
+### D3. Request structured coaching responses
+
+- **When** Day 4
+- **Area** Agent integration
+- **Context** A real Qwen call reached the local service, but its first answer did not pass the application's response validation.
+- **Options considered** Accept free-form advice, or request JSON explicitly and preserve validation.
+- **Choice** Send a JSON Schema with allowed skill values and ask the model to use tools from the target stack in the exercise.
+- **Why** The interface can show a source skill, the exercise, and its completion check independently. Responses that fail validation still trigger the fallback.
+- **Agent's role** Codex reproduced the failure with the real model and refined the request.
+- **Commits** Find with `git log --grep="Decision: D3" --oneline`.

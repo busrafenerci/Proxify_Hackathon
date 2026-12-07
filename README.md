@@ -10,7 +10,20 @@ This prototype keeps one local profile in `profile.json`. Use **Find skills in g
 
 ## Configure the AI coach
 
-Set `SKILLBRIDGE_LLM_URL` to your provider's full OpenAI-compatible Chat Completions endpoint and `SKILLBRIDGE_LLM_MODEL` to its model name. Set `SKILLBRIDGE_LLM_KEY` when the provider requires a token. Click **Adapt with AI coach** to send the profile and next step to that configured provider and get a tailored exercise. An unavailable provider leaves the standard exercise and progress controls usable.
+Set `SKILLBRIDGE_LLM_URL` to your provider's full OpenAI-compatible Chat Completions endpoint and `SKILLBRIDGE_LLM_MODEL` to its model name. Use a provider that supports JSON Schema structured outputs. Set `SKILLBRIDGE_LLM_KEY` when the provider requires a token. Click **Adapt with AI coach** to send the profile and next step to that configured provider and get a tailored exercise. An unavailable provider leaves the standard exercise and progress controls usable.
+
+For a local model, run the [llama.cpp server](https://github.com/ggml-org/llama.cpp) with a [Qwen2.5 Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) file. For example, after downloading both, use PowerShell in the project directory:
+
+```powershell
+# First terminal. Replace the executable and model paths with your local paths.
+llama-server -m model.gguf --host 127.0.0.1 --port 8081 --alias qwen --api-key skillbridge-local
+
+# Second terminal.
+$env:SKILLBRIDGE_LLM_URL = 'http://127.0.0.1:8081/v1/chat/completions'
+$env:SKILLBRIDGE_LLM_MODEL = 'qwen'
+$env:SKILLBRIDGE_LLM_KEY = 'skillbridge-local'
+go run .
+```
 
 ## Demo outline
 
