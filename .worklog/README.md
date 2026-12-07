@@ -42,7 +42,7 @@
 - **Choice** Send a JSON Schema with allowed skill values and ask the model to use tools from the target stack in the exercise.
 - **Why** The interface can show a source skill, the exercise, and its completion check independently. Responses that fail validation still trigger the fallback.
 - **Agent's role** Codex reproduced the failure with the real model and refined the request.
-- **Commits** Find with `git log --grep="Decision: D3" --oneline`.
+- **Commits** `f2aa0b8`, `0ae3c63`
 
 ### D4. Estimate skill levels from a language assessment
 
@@ -53,7 +53,7 @@
 - **Choice** Generate three structured questions, reject recent duplicate prompts, shuffle choices, verify the key with a separate model call, and score on the server.
 - **Why** Learners can retake the quiz and see the resulting level reflected in the path. The score is a placement estimate.
 - **Agent's role** The participant specified the assessment workflow. Codex implemented and tested it.
-- **Commits** Find with `git log --grep="Decision: D4" --oneline`.
+- **Commits** `265ba30`, `b1201d8`, `9bd99f2`, `554f0d8`, `baf19f1`, `92fc523`, `e4d44cd`
 
 ### D5. Reveal one question at a time and import skills from a CV
 
@@ -64,7 +64,7 @@
 - **Choice** Advance when an answer is correct, check a missed foundations question once, and end after a missed intermediate question. Parse text-based PDF or TXT CVs locally and keep detected names as context for the coach.
 - **Why** Learners answer at most three questions, and a CV contributes context without assigning a proficiency level.
 - **Agent's role** Codex implemented the participant's flow and used synthetic CV content for verification.
-- **Commits** Find with `git log --grep="Decision: D5" --oneline`.
+- **Commits** `0a4ee2e`
 
 ### D6. Generate only the current question
 
@@ -74,7 +74,7 @@
 - **Options considered** Generate a batch upfront, or generate and check the first question immediately and resolve the next topic after the learner answers.
 - **Choice** Generate on demand. Preserve the current question if generation of a follow-up fails, so the learner can retry without restarting.
 - **Why** The model spends time only on questions the learner actually reaches. The answer key is still checked before each question appears.
-- **Commits** Find with `git log --grep="Decision: D6" --oneline`.
+- **Commits** `996d389`, `47338e0`
 
 ### D7. Show roadmap progress on a timeline
 
@@ -83,7 +83,7 @@
 - **Context** The participant wanted to see their position in the roadmap and scan the tasks one by one.
 - **Choice** Show each step on a vertical timeline with short tasks, an estimated duration and a progress state. Place the AI coach and completion action inside the current step.
 - **Why** Completing a step visibly advances the current marker and keeps all prerequisites in the same view.
-- **Commits** Find with `git log --grep="Decision: D7" --oneline`.
+- **Commits** `b85903d`, `23e5092`
 
 ### D8. Use Proxify's navy and indigo accents
 
@@ -92,7 +92,7 @@
 - **Context** The participant wanted a lighter timeline with Proxify's colors.
 - **Choice** Use the navy and indigo seen on the Proxify homepage. Keep the content surfaces white or cool gray and reserve indigo for primary actions and the active marker.
 - **Why** The current step stands out through a colored marker, a border and a readable status label.
-- **Commits** Find with `git log --grep="Decision: D8" --oneline`.
+- **Commits** `194c650`
 
 ### D9. Combine several skill targets into one roadmap
 
@@ -101,7 +101,7 @@
 - **Context** Learners can bring several existing skills and want to develop several others while working toward one project.
 - **Choice** Add a searchable multi-select backed by the official skill graph. Show common prerequisites once and explain which steps they precede.
 - **Why** The learner sees one current step while completion records remain tied to skills across target changes.
-- **Commits** Find with `git log --grep="Decision: D9" --oneline`.
+- **Commits** `6c2b93e`
 
 ### D10. Switch the roadmap with the language selector
 
@@ -110,7 +110,7 @@
 - **Context** Changing the assessment language left the previous language's learning path on screen.
 - **Choice** Switch the primary roadmap language as soon as the dropdown changes. Retain the other targets, skill-level estimates and completion records. List all planned languages in the roadmap header.
 - **Why** Learners see the selected language's plan immediately and can switch back to their previous progress.
-- **Commits** Find with `git log --grep="Decision: D10" --oneline`.
+- **Commits** `562e89f`
 
 ### D11. Keep model calls off the question request path
 
@@ -119,7 +119,7 @@
 - **Context** Generating one question still made the learner wait for two model calls.
 - **Choice** Prefetch and check AI questions in the background. Use a question with a computed answer when the relevant AI question is still being prepared.
 - **Why** A learner can start and advance immediately. The page identifies the source of the question and keeps the adaptive scoring.
-- **Commits** Find with `git log --grep="Decision: D11" --oneline`.
+- **Commits** `b6ca146`
 
 ### D12. Record experience without a free-text profile
 
@@ -128,7 +128,7 @@
 - **Context** The profile must store experience. The participant wanted CV-based onboarding and fewer manual fields.
 - **Choice** Keep local CV skill extraction and add an optional structured experience type. Use this context in coaching without assigning a proficiency level.
 - **Why** The profile can represent practical experience without storing the CV or requiring personal prose.
-- **Commits** Find with `git log --grep="Decision: D12" --oneline`.
+- **Commits** `97c3093`
 
 ### D13. Use six questions with a visible progress counter
 
@@ -137,4 +137,4 @@
 - **Context** The participant wanted more evidence than a three-question quiz and a clear answered count.
 - **Choice** Ask six questions in pairs. Advance to the next difficulty after two correct answers in the same pair, otherwise keep the current difficulty.
 - **Why** A learner who is ready can explore all three levels, and a learner who needs foundations gets more practice at that level.
-- **Commits** Find with `git log --grep="Decision: D13" --oneline`.
+- **Commits** `97c3093`
