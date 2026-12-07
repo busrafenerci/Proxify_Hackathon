@@ -29,7 +29,7 @@ type quiz struct {
 }
 
 type quizQuestion struct {
-	Prompt  string
+	Prompt  string `json:"a_question"`
 	Options []string
 	Correct int
 }
@@ -40,8 +40,8 @@ func generateQuiz(ctx context.Context, language string, recent []string) (*quiz,
 	text := map[string]string{"type": "string"}
 	item := map[string]any{
 		"type": "object", "additionalProperties": false,
-		"required":   []string{"prompt", "correct_answer_text", "wrong_answer_text_one", "wrong_answer_text_two"},
-		"properties": map[string]any{"prompt": text, "correct_answer_text": text, "wrong_answer_text_one": text, "wrong_answer_text_two": text},
+		"required":   []string{"a_question", "b_correct_answer", "c_wrong_answer", "d_wrong_answer"},
+		"properties": map[string]any{"a_question": text, "b_correct_answer": text, "c_wrong_answer": text, "d_wrong_answer": text},
 	}
 	body, err := modelBody(map[string]any{
 		"response_format": map[string]any{
@@ -54,7 +54,7 @@ func generateQuiz(ctx context.Context, language string, recent []string) (*quiz,
 			}},
 		},
 		"messages": []map[string]string{
-			{"role": "system", "content": `Write three short programming questions in English for the requested language. Order them introductory, intermediate, advanced. Include enough context to answer each question. Return the FULL text of each answer choice in its own field. For example: {"prompt":"What does Ruby's puts method do?","correct_answer_text":"Prints text followed by a newline","wrong_answer_text_one":"Reads the next line of input","wrong_answer_text_two":"Converts text to a number"}. The app displays the option fields verbatim. Answer choices must be actual text or code, never A, B, C or option numbers. Vary the concepts and scenarios. Use only concepts from the requested language.`},
+			{"role": "system", "content": `Write three short programming questions in English for the requested language. Order them introductory, intermediate, advanced. Include enough context to answer each question. Return the FULL text of each answer choice in its own field. For example: {"a_question":"What does Ruby's puts method do?","b_correct_answer":"Prints text followed by a newline","c_wrong_answer":"Reads the next line of input","d_wrong_answer":"Converts text to a number"}. The app displays the option fields verbatim. Answer choices must be actual text or code, never A, B, C or option numbers. Vary the concepts and scenarios. Use only concepts from the requested language.`},
 			{"role": "user", "content": fmt.Sprintf("Language: %s. Scenario inspiration: %s. Avoid these previous prompts: %s", language, exerciseContexts[mathrand.IntN(len(exerciseContexts))], strings.Join(recent, " | "))},
 		},
 	})
@@ -63,10 +63,10 @@ func generateQuiz(ctx context.Context, language string, recent []string) (*quiz,
 	}
 	var response struct {
 		Questions []struct {
-			Prompt  string
-			Correct string `json:"correct_answer_text"`
-			A       string `json:"wrong_answer_text_one"`
-			B       string `json:"wrong_answer_text_two"`
+			Prompt  string `json:"a_question"`
+			Correct string `json:"b_correct_answer"`
+			A       string `json:"c_wrong_answer"`
+			B       string `json:"d_wrong_answer"`
 		}
 	}
 	if err := requestModel(ctx, body, &response); err != nil {
@@ -94,7 +94,8 @@ func generateQuiz(ctx context.Context, language string, recent []string) (*quiz,
 		unique := make(map[string]bool)
 		for _, option := range options {
 			if len([]rune(option)) < 2 || len([]rune(option)) > 180 ||
-				strings.HasPrefix(key(option), "option ") || unique[option] {
+				strings.HasPrefix(key(option), "option ") || strings.HasSuffix(option, "?") ||
+				goalWords(option) == goalWords(prompt) || unique[option] {
 				return nil, fmt.Errorf("%w: invalid answer options", errInvalidQuiz)
 			}
 			unique[option] = true

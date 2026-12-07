@@ -20,9 +20,9 @@ func TestAssessmentUsesSelectedLanguageAndRejectsRepeats(t *testing.T) {
 			t.Errorf("missing selected language in model request: %+v, %v", request, err)
 		}
 		content := `{"questions":[
-			{"prompt":"` + firstPrompt + `","correct_answer_text":"def","wrong_answer_text_one":"func","wrong_answer_text_two":"let"},
-			{"prompt":"What does a Python with block manage?","correct_answer_text":"context","wrong_answer_text_one":"inheritance","wrong_answer_text_two":"imports"},
-			{"prompt":"Which method lets a class implement iteration?","correct_answer_text":"__iter__","wrong_answer_text_one":"__str__","wrong_answer_text_two":"__add__"}
+			{"a_question":"` + firstPrompt + `","b_correct_answer":"def","c_wrong_answer":"func","d_wrong_answer":"let"},
+			{"a_question":"What does a Python with block manage?","b_correct_answer":"context","c_wrong_answer":"inheritance","d_wrong_answer":"imports"},
+			{"a_question":"Which method lets a class implement iteration?","b_correct_answer":"__iter__","c_wrong_answer":"__str__","d_wrong_answer":"__add__"}
 		]}`
 		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{
 			map[string]any{"message": map[string]string{"content": content}},
