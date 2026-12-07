@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -26,9 +28,41 @@ type Profile struct {
 	Goal            string
 	Language        string
 	CustomLanguages []string
+	LevelTargets    map[string]string
 	Schedule        studySchedule
 	Required        []string
 	Done            map[string]bool
+}
+
+var placementLevels = []string{"foundations", "beginner", "intermediate", "advanced"}
+
+type learningLevelGoal struct {
+	Current, Target string
+	Milestones      []string
+	Reached         bool
+}
+
+func (p Profile) levelGoal(language string) learningLevelGoal {
+	current := p.Skills[key(language)]
+	currentIndex := slices.Index(placementLevels, current)
+	targetIndex := slices.Index(placementLevels, p.LevelTargets[key(language)])
+	if targetIndex < 1 {
+		targetIndex = min(max(currentIndex+1, 1), len(placementLevels)-1)
+	}
+	goal := learningLevelGoal{Current: current, Target: placementLevels[targetIndex], Reached: currentIndex >= targetIndex}
+	if !goal.Reached {
+		goal.Milestones = placementLevels[max(currentIndex+1, 1) : targetIndex+1]
+	}
+	return goal
+}
+
+func (p Profile) withLevelTarget(language, level string) Profile {
+	p.LevelTargets = maps.Clone(p.LevelTargets)
+	if p.LevelTargets == nil {
+		p.LevelTargets = make(map[string]string)
+	}
+	p.LevelTargets[key(language)] = level
+	return p
 }
 
 const starterGoal = "Build a Go service that validates CSV data and reports invalid rows."
@@ -134,11 +168,12 @@ func (p Profile) withLanguage(language string) Profile {
 }
 
 type Step struct {
-	ID, Name        string
-	Tasks           []string
-	PrerequisiteFor []string
-	Minutes         int
-	Done            bool
+	ID, Name           string
+	Level, ProgressKey string
+	Tasks              []string
+	PrerequisiteFor    []string
+	Minutes            int
+	Done               bool
 }
 
 type targetOption struct {
@@ -234,7 +269,8 @@ func (g Graph) plan(profile Profile) []Step {
 		}
 		seen[id] = true
 		level := profile.Skills[id]
-		if level == "advanced" {
+		isLanguage := profile.languageName(name) != ""
+		if level == "advanced" && !isLanguage {
 			return
 		}
 		if skill, found := g.byName[id]; found {
@@ -280,14 +316,49 @@ func (g Graph) plan(profile Profile) []Step {
 		if profile.Goal != "" && profile.Goal != starterGoalFor(profile.activeLanguage()) {
 			tasks = []string{fmt.Sprintf("Use %s to build one small part of your project.", name), "Try a realistic input and record the expected and actual results."}
 		}
-		if level == "beginner" {
+		progressKey := id
+		if isLanguage && level != "" {
+			progressKey = id + "/" + level
+		}
+		switch level {
+		case "foundations":
+			tasks = []string{
+				fmt.Sprintf("Write a first %s program that reads a small example from your project.", name),
+				"Predict its output, then run it and check your prediction.",
+			}
+		case "beginner":
 			minutes = 25
-		} else if level == "intermediate" {
-			minutes = 15
-			tasks = []string{fmt.Sprintf("Build a small %s example for your goal.", name), "Test one edge case."}
+			tasks = []string{
+				fmt.Sprintf("Extract one project rule into a small %s function.", name),
+				"Add tests for one valid input and one invalid input.",
+			}
+		case "intermediate":
+			minutes = 35
+			tasks = []string{
+				fmt.Sprintf("Implement one complete project feature in %s and handle its error cases.", name),
+				"Write table-driven or parameterized tests for boundary inputs and explain your design choice.",
+			}
+		case "advanced":
+			minutes = 45
+			tasks = []string{
+				fmt.Sprintf("Measure a bottleneck in the %s project, then refactor it.", name),
+				"Compare before-and-after measurements and add a regression test for the chosen trade-off.",
+			}
+		}
+		if id == "golang" {
+			switch level {
+			case "foundations":
+				tasks = []string{"Represent a few project records with a struct and a slice.", "Use a map to find a record and handle a missing key with the comma-ok form."}
+			case "beginner":
+				tasks = []string{"Write a Go function that validates one project record and returns an error.", "Use go test to check one valid record and one missing field."}
+			case "intermediate":
+				tasks = []string{"Separate project processing from I/O with a small Go interface.", "Add table-driven tests and check how callers handle wrapped errors with errors.Is."}
+			case "advanced":
+				tasks = []string{"Build a Go processing pipeline with bounded concurrency and context cancellation.", "Use benchmarks and go test -race to check throughput and shared state."}
+			}
 		}
 		positions[id] = len(steps)
-		steps = append(steps, Step{ID: id, Name: name, Tasks: tasks, Minutes: minutes, Done: profile.Done[id]})
+		steps = append(steps, Step{ID: id, Name: name, Level: level, ProgressKey: progressKey, Tasks: tasks, Minutes: minutes, Done: profile.Done[progressKey]})
 	}
 	for _, name := range profile.Required {
 		add(name)

@@ -97,3 +97,44 @@ func TestOfficialGraphPreservesCommonProgress(t *testing.T) {
 		t.Fatalf("progress was lost or applied to another step: %+v", after)
 	}
 }
+
+func TestReassessmentUpdatesPlanAndKeepsProgressByLevel(t *testing.T) {
+	graph := newGraph(nil)
+	profile := Profile{Required: []string{"Golang", "API"}, Done: map[string]bool{"golang/foundations": true, "api": true}}
+	profile = profile.withLevelTarget("Golang", "advanced")
+	results := map[string]assessmentResult{"golang": {Level: "foundations", Version: assessmentVersion}, "java": {Level: "advanced"}}
+	profile.Skills = assessedSkills(results)
+	if profile.Skills["java"] != "" {
+		t.Fatal("legacy results should not affect the new roadmap")
+	}
+	before := graph.plan(profile)
+	if goal := profile.levelGoal("Golang"); !reflect.DeepEqual(goal.Milestones, []string{"beginner", "intermediate", "advanced"}) || goal.Reached {
+		t.Fatalf("unexpected future milestones: %+v", goal)
+	}
+	results["golang"] = assessmentResult{Level: "intermediate", Version: assessmentVersion}
+	profile.Skills = assessedSkills(results)
+	after := graph.plan(profile)
+	if !before[0].Done || after[0].Done || !after[1].Done || before[0].Minutes == after[0].Minutes ||
+		reflect.DeepEqual(before[0].Tasks, after[0].Tasks) || after[0].Level != "intermediate" {
+		t.Fatalf("expected a new language step and preserved API progress, got %+v", after)
+	}
+	results["golang"] = assessmentResult{Level: "advanced", Version: assessmentVersion}
+	profile.Skills = assessedSkills(results)
+	if goal := profile.levelGoal("Golang"); !goal.Reached || len(goal.Milestones) != 0 || graph.plan(profile)[0].Level != "advanced" {
+		t.Fatalf("advanced target should be reached with advanced practice available: %+v", goal)
+	}
+}
+
+func TestCompletedRoadmapOffersReassessment(t *testing.T) {
+	a := app{page: template.Must(template.New("index").Parse(indexHTML)), profile: Profile{
+		Required: []string{"Golang"}, Skills: map[string]string{"golang": "beginner"},
+		Done: map[string]bool{"golang/beginner": true},
+	}}
+	page := httptest.NewRecorder()
+	a.show(page, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := page.Body.String()
+	if !strings.Contains(body, "Learning path complete") || !strings.Contains(body, "Retake assessment") ||
+		strings.Contains(body, "Target reached") {
+		t.Fatal("path completion should offer a retake while the higher target is pending")
+	}
+}

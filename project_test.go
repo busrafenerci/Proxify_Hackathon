@@ -19,7 +19,7 @@ func TestProjectReviewInfersSkillsBeforeChangingProfile(t *testing.T) {
 			t.Errorf("project request did not include the description: %v", err)
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{
-			"content": `{"language":"Python","reason":"Build the booking service.","skills":[{"name":"PostgreSQL","reason":"Store and validate reservations."},{"name":"Unlisted skill","reason":"Invalid"}]}`,
+			"content": `{"language":"Python","target_level":"advanced","reason":"Build the booking service.","skills":[{"name":"PostgreSQL","reason":"Store and validate reservations."},{"name":"Unlisted skill","reason":"Invalid"}]}`,
 		}}}})
 	}))
 	defer model.Close()
@@ -34,7 +34,7 @@ func TestProjectReviewInfersSkillsBeforeChangingProfile(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	page := httptest.NewRecorder()
 	a.reviewProject(page, req)
-	for _, want := range []string{"Recommended stack", `name="project_language" value="Python"`, `name="target" value="PostgreSQL" checked`, "Store and validate reservations."} {
+	for _, want := range []string{"Recommended stack", `name="project_language" value="Python"`, `name="target" value="PostgreSQL" checked`, "Store and validate reservations.", `<option selected>advanced</option>`} {
 		if !strings.Contains(page.Body.String(), want) {
 			t.Errorf("project review missing %q", want)
 		}

@@ -80,6 +80,7 @@ func main() {
 	mux.HandleFunc("POST /project/suggest", a.reviewProject)
 	mux.HandleFunc("POST /project/apply", a.applyProject)
 	mux.HandleFunc("POST /profile/schedule", a.updateSchedule)
+	mux.HandleFunc("POST /profile/level-goal", a.updateLevelGoal)
 	mux.HandleFunc("POST /complete", a.complete)
 	mux.HandleFunc("POST /coach", a.show)
 	mux.HandleFunc("POST /assessment/start", a.startQuiz)
@@ -133,10 +134,15 @@ func (a *app) renderPage(w http.ResponseWriter, r *http.Request, assessmentStatu
 		Steps                              []Step
 		Next                               *Step
 		Completed, Minutes, TargetCount    int
+		UpdatedLevel                       string
+		QuestionCount                      int
+		LevelGoal                          learningLevelGoal
+		LevelOptions                       []string
 	}{Profile: profile, Steps: steps,
 		Quiz: activeQuiz, Language: language, Languages: profile.languages(), AssessmentStatus: assessmentStatus,
 		TargetOptions: targets, PathLanguages: roadmapLanguages(profile, steps), Project: project, ProjectDescription: description,
-		ExperienceOptions: experienceOptions, Schedule: planSchedule(profile.Schedule, steps, time.Now())}
+		ExperienceOptions: experienceOptions, Schedule: planSchedule(profile.Schedule, steps, time.Now()),
+		QuestionCount: assessmentLength, LevelGoal: profile.levelGoal(language), LevelOptions: placementLevels[1:]}
 	for _, option := range targets {
 		if option.Selected {
 			view.TargetCount++
@@ -145,9 +151,18 @@ func (a *app) renderPage(w http.ResponseWriter, r *http.Request, assessmentStatu
 	if r.URL.Path == "/profile/cv" {
 		view.CVStatus, view.AssessmentStatus = view.AssessmentStatus, ""
 	}
+	if r.URL.Query().Get("assessment") == "updated" {
+		view.UpdatedLevel = profile.Skills[key(language)]
+	}
 	for name, result := range profile.Assessments {
 		if skill, ok := a.graph.byName[name]; ok {
 			name = skill.Name
+		} else if language := profile.languageName(name); language != "" {
+			name = language
+		}
+		if result.Version != assessmentVersion {
+			view.Results = append(view.Results, name+" · Retake the updated assessment")
+			continue
 		}
 		answered := result.Answered
 		if answered == 0 {
@@ -312,7 +327,7 @@ func (a *app) complete(w http.ResponseWriter, r *http.Request) {
 		if step.Done {
 			continue
 		}
-		if step.ID != id {
+		if step.ProgressKey != id {
 			break
 		}
 		profile := a.profile
@@ -327,6 +342,25 @@ func (a *app) complete(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
+func (a *app) updateLevelGoal(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r) {
+		return
+	}
+	level := r.PostFormValue("level")
+	if !slices.Contains(placementLevels[1:], level) {
+		http.Error(w, "Select a target level from the list.", http.StatusBadRequest)
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	language := a.profile.activeLanguage()
+	if r.PostFormValue("language") != language {
+		http.Redirect(w, r, "/#path-title", http.StatusSeeOther)
+		return
+	}
+	a.save(w, r, a.profile.withLevelTarget(language, level))
+}
+
 func (a *app) save(w http.ResponseWriter, r *http.Request, profile Profile) bool {
 	if err := persist(profile); err != nil {
 		log.Print(err)
@@ -337,12 +371,17 @@ func (a *app) save(w http.ResponseWriter, r *http.Request, profile Profile) bool
 	target := "/"
 	if r.URL.Path == "/complete" {
 		target = "/#current-step"
-	} else if r.URL.Path == "/profile/schedule" {
+		if !slices.ContainsFunc(a.graph.plan(profile), func(step Step) bool { return !step.Done }) {
+			target = "/#path-complete"
+		}
+	} else if r.URL.Path == "/profile/schedule" || r.URL.Path == "/profile/level-goal" {
 		target = "/#path-title"
 	} else if r.URL.Path == "/profile/language/custom" {
 		target = "/#learning-context"
 	} else if r.URL.Path == "/project/apply" {
 		target = "/#path-title"
+	} else if r.URL.Path == "/assessment/grade" {
+		target = "/?assessment=updated#path-title"
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 	return true

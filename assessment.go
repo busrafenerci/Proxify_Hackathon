@@ -47,6 +47,7 @@ var quizTopics = map[string][3][3]string{
 type assessmentResult struct {
 	Score, Answered int
 	Level           string
+	Version         int
 }
 
 const (
@@ -57,14 +58,16 @@ const (
 	questionCount
 )
 
-const assessmentLength = 6
+const assessmentLength = 8
+const assessmentVersion = 2
 
 type quiz struct {
-	ID, Language           string
-	Current                quizQuestion
-	TopicSet               int
-	Stage, Score, Answered int
-	PairCorrect, Level     int
+	ID, Language                              string
+	Current                                   quizQuestion
+	TopicSet                                  int
+	Stage, Score, Answered                    int
+	PairCorrect, FoundationsCorrect, Level    int
+	IntermediateAnswered, IntermediateCorrect int
 }
 
 func (q quiz) Number() int { return q.Answered + 1 }
@@ -76,41 +79,67 @@ func (q quiz) StageLabel() string {
 
 func (q *quiz) answer(correct bool) (assessmentResult, bool) {
 	q.Answered++
+	if q.Stage == intermediateQuestion {
+		q.IntermediateAnswered++
+		if correct {
+			q.IntermediateCorrect++
+		}
+	}
 	if correct {
 		q.Score++
 		q.PairCorrect++
-		if q.Level == 0 && (q.Stage == basicQuestion || q.Stage == confirmBasicQuestion) {
-			q.Level = 1
+		if q.Stage == basicQuestion || q.Stage == confirmBasicQuestion {
+			q.FoundationsCorrect++
+			if q.FoundationsCorrect >= 2 {
+				q.Level = 1
+			}
 		}
 	}
 	if q.Answered%2 == 0 {
-		if q.PairCorrect == 2 {
-			switch q.Stage {
-			case basicQuestion, confirmBasicQuestion:
+		switch q.Stage {
+		case basicQuestion, confirmBasicQuestion:
+			if q.PairCorrect == 2 {
 				q.Stage = intermediateQuestion
-			case intermediateQuestion:
+			} else {
+				q.Stage = confirmBasicQuestion
+			}
+		case intermediateQuestion:
+			if q.IntermediateAnswered >= 4 && q.IntermediateCorrect*4 >= q.IntermediateAnswered*3 {
 				q.Level = 2
 				q.Stage = advancedQuestion
-			case advancedQuestion:
+			}
+		case advancedQuestion:
+			if q.PairCorrect == 2 {
 				q.Level = 3
 			}
-		} else if q.Stage == basicQuestion {
-			q.Stage = confirmBasicQuestion
 		}
 		q.PairCorrect = 0
 	}
 	if q.Answered < assessmentLength {
 		return assessmentResult{}, false
 	}
-	level := [4]string{"foundations", "beginner", "intermediate", "advanced"}[q.Level]
-	return assessmentResult{Score: q.Score, Answered: q.Answered, Level: level}, true
+	return assessmentResult{Score: q.Score, Answered: q.Answered,
+		Level: placementLevels[q.Level], Version: assessmentVersion}, true
 }
 
 type quizQuestion struct {
-	Prompt  string `json:"a_question"`
-	Options []string
-	Correct int
-	FromAI  bool
+	Prompt        string `json:"a_question"`
+	Options       []string
+	Correct       int
+	FromAI        bool
+	WrittenAnswer string
+}
+
+func (q quizQuestion) grade(formAnswer string) (bool, error) {
+	if q.WrittenAnswer != "" {
+		answer := strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(formAnswer, ",", " ")), " "))
+		return answer == q.WrittenAnswer, nil
+	}
+	answer, err := strconv.Atoi(formAnswer)
+	if err != nil || answer < -1 || answer >= len(q.Options) {
+		return false, errors.New("select an answer before continuing")
+	}
+	return answer == q.Correct, nil
 }
 
 func generateQuestion(ctx context.Context, current quiz, recent []string) (quizQuestion, error) {
@@ -300,7 +329,9 @@ func (a *app) showQuestion(next quiz) {
 			break
 		}
 	}
-	if !usable {
+	if next.Language == "Golang" && (next.Stage == intermediateQuestion || next.Stage == advancedQuestion || !usable) {
+		question = goPlacementQuestion(next, recent)
+	} else if !usable {
 		question = practiceQuestion(next.Language, next.Stage, recent)
 	}
 	next.Current = question
@@ -345,6 +376,9 @@ func (a *app) warmQuestions(base quiz, stages ...int) {
 	}
 	var pending []int
 	for _, stage := range stages {
+		if base.Language == "Golang" && (stage == intermediateQuestion || stage == advancedQuestion) {
+			continue
+		}
 		slot := questionSlot{base.Language, stage}
 		if _, ready := a.readyQuestions[slot]; ready || a.warmingQuestions[slot] {
 			continue
@@ -388,14 +422,18 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	question := quiz.Current
-	answer, err := strconv.Atoi(r.FormValue("answer"))
-	if err != nil || answer < -1 || answer >= len(question.Options) {
+	answer := r.PostFormValue("answer")
+	if question.WrittenAnswer != "" {
+		answer = r.PostFormValue("written_answer")
+	}
+	correct, err := question.grade(answer)
+	if err != nil {
 		a.mu.Unlock()
 		http.Error(w, "Select an answer before continuing.", http.StatusBadRequest)
 		return
 	}
 	next := *quiz
-	result, finished := next.answer(answer == question.Correct)
+	result, finished := next.answer(correct)
 	if !finished {
 		if !a.prepareCustomQuestion(w, r, next) {
 			return
@@ -413,6 +451,9 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 	}
 	profile.Assessments[key(quiz.Language)] = result
 	profile.Skills = assessedSkills(profile.Assessments)
+	if profile.LevelTargets[key(quiz.Language)] == "" {
+		profile = profile.withLevelTarget(quiz.Language, profile.levelGoal(quiz.Language).Target)
+	}
 	if a.save(w, r, profile) {
 		a.quiz = nil
 		a.warmQuestions(*quiz, basicQuestion)
@@ -422,7 +463,9 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 func assessedSkills(results map[string]assessmentResult) map[string]string {
 	skills := make(map[string]string, len(results))
 	for language, result := range results {
-		skills[language] = result.Level
+		if result.Version == assessmentVersion {
+			skills[language] = result.Level
+		}
 	}
 	return skills
 }

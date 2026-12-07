@@ -13,6 +13,9 @@ import (
 
 func TestPracticeQuestionsCoverEveryLanguageAndStage(t *testing.T) {
 	for _, language := range assessmentLanguages {
+		if language == "Golang" {
+			continue
+		}
 		for stage := 0; stage < questionCount; stage++ {
 			first := practiceQuestion(language, stage, nil)
 			second := practiceQuestion(language, stage, []string{first.Prompt})
@@ -40,6 +43,29 @@ func TestQuestionCanShowImmediatelyWithoutAI(t *testing.T) {
 	a.showQuestion(q)
 	if !a.quiz.Current.FromAI || a.quiz.Current.Prompt != "Prepared question" {
 		t.Fatalf("ready AI question was not used: %+v", a.quiz.Current)
+	}
+}
+
+func TestGoPlacementUsesDistinctWrittenQuestionsForHigherLevels(t *testing.T) {
+	a := app{readyQuestions: map[questionSlot]quizQuestion{
+		{"Golang", intermediateQuestion}: {Prompt: "A multiple choice question", FromAI: true},
+	}}
+	for _, stage := range []int{intermediateQuestion, advancedQuestion} {
+		previous := ""
+		for answered := 0; answered < 4; answered++ {
+			a.showQuestion(quiz{Language: "Golang", Stage: stage, Answered: answered})
+			question := a.quiz.Current
+			if len(question.Options) != 0 || question.WrittenAnswer == "" || question.Prompt == previous {
+				t.Fatalf("expected a fresh written question, got %+v", question)
+			}
+			previous = question.Prompt
+			if correct, err := question.grade(question.WrittenAnswer); err != nil || !correct {
+				t.Fatalf("expected to accept the verified answer, got %t, %v", correct, err)
+			}
+			if correct, _ := question.grade(""); correct {
+				t.Fatal("blank written answer scored as correct")
+			}
+		}
 	}
 }
 
@@ -107,12 +133,13 @@ func TestAdaptiveAssessment(t *testing.T) {
 		stages  []int
 		level   string
 	}{
-		{"foundation questions missed", []bool{false, false, false, false, false, false}, []int{0, 0, 3, 3, 3, 3}, "foundations"},
-		{"foundation score mixed", []bool{false, true, false, true, true, false}, []int{0, 0, 3, 3, 3, 3}, "beginner"},
-		{"foundation review passes", []bool{false, true, true, true, true, true}, []int{0, 0, 3, 3, 1, 1}, "intermediate"},
-		{"intermediate missed", []bool{true, true, true, false, false, true}, []int{0, 0, 1, 1, 1, 1}, "beginner"},
-		{"advanced missed", []bool{true, true, true, true, false, true}, []int{0, 0, 1, 1, 2, 2}, "intermediate"},
-		{"all correct", []bool{true, true, true, true, true, true}, []int{0, 0, 1, 1, 2, 2}, "advanced"},
+		{"one foundation answer is insufficient", []bool{false, false, false, false, false, false, true, false}, []int{0, 0, 3, 3, 3, 3, 3, 3}, "foundations"},
+		{"foundation score mixed", []bool{false, true, false, true, true, false, false, true}, []int{0, 0, 3, 3, 3, 3, 3, 3}, "beginner"},
+		{"foundation review passes", []bool{false, true, true, true, true, true, true, false}, []int{0, 0, 3, 3, 1, 1, 1, 1}, "intermediate"},
+		{"intermediate pair missed", []bool{true, true, true, false, false, true, true, false}, []int{0, 0, 1, 1, 1, 1, 1, 1}, "beginner"},
+		{"one intermediate pair alone is insufficient", []bool{true, true, true, true, false, false, false, false}, []int{0, 0, 1, 1, 1, 1, 1, 1}, "beginner"},
+		{"advanced missed", []bool{true, true, true, true, false, true, false, false}, []int{0, 0, 1, 1, 1, 1, 2, 2}, "intermediate"},
+		{"all correct", []bool{true, true, true, true, true, true, true, true}, []int{0, 0, 1, 1, 1, 1, 2, 2}, "advanced"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var q quiz
@@ -142,7 +169,7 @@ func TestAssessmentPageRendersOnlyCurrentQuestion(t *testing.T) {
 	a.show(page, httptest.NewRequest(http.MethodGet, "/", nil))
 	body := page.Body.String()
 	if !strings.Contains(body, "Second foundations question") || strings.Count(body, "<legend>") != 1 ||
-		!strings.Contains(body, "Question 2/6") || !strings.Contains(body, "1/6 answered") {
+		!strings.Contains(body, "Question 2/8") || !strings.Contains(body, "1/8 answered") {
 		t.Fatalf("expected only the active question to render")
 	}
 }

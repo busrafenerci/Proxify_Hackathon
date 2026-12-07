@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 )
 
@@ -31,17 +32,6 @@ func practiceQuestion(language string, stage int, recent []string) quizQuestion 
 
 func practiceExample(language string, stage, n int) (string, int) {
 	switch language {
-	case "Golang":
-		switch stage {
-		case basicQuestion:
-			return fmt.Sprintf("In Go, what is %d %% 4?", n), n % 4
-		case confirmBasicQuestion:
-			return fmt.Sprintf("In Go, what is the value of xs[0] when xs := []int{%d, %d}?", n, n+2), n
-		case intermediateQuestion:
-			return fmt.Sprintf("In Go, after xs := []int{%d}; ys := xs; ys[0]++, what is xs[0]?", n), n + 1
-		default:
-			return fmt.Sprintf("In Go, x := %d; defer fmt.Println(x); x++. What number does the deferred call print?", n), n
-		}
 	case "Java":
 		switch stage {
 		case basicQuestion:
@@ -98,4 +88,68 @@ func practiceExample(language string, stage, n int) (string, int) {
 			return fmt.Sprintf("In %s, let x = %d; const read = () => x; x++; What does read() return?", language, n), n + 1
 		}
 	}
+}
+
+func goPlacementQuestion(q quiz, recent []string) quizQuestion {
+	n := rand.IntN(30) + 2
+	for {
+		question := goPlacementExample(q, n)
+		if !slices.Contains(recent, question.Prompt) {
+			return question
+		}
+		n++
+	}
+}
+
+func goPlacementExample(q quiz, n int) quizQuestion {
+	variant := (q.Answered + q.TopicSet) % 4
+	var code, answer string
+	switch q.Stage {
+	case intermediateQuestion:
+		switch variant {
+		case 0:
+			code = fmt.Sprintf("xs := []int{%d, %d}\nys := append(xs[:1], %d)\nfmt.Print(xs[1], len(ys))", n, n+1, n+3)
+			answer = fmt.Sprintf("%d 2", n+3)
+		case 1:
+			code = fmt.Sprintf("x := %d\nreset := func(p *int) { v := %d; p = &v }\nreset(&x)\nfmt.Print(x)", n, n+3)
+			answer = strconv.Itoa(n)
+		case 2:
+			code = fmt.Sprintf("counts := map[string]int{\"present\": %d}\ncounts[\"missing\"]++\ncount, ok := counts[\"missing\"]\nfmt.Print(count, ok, len(counts))", n)
+			answer = "1 true 2"
+		default:
+			code = fmt.Sprintf("func run() (result int) {\n    defer func() { result++ }()\n    return %d\n}\n\nfmt.Print(run())", n)
+			answer = strconv.Itoa(n + 1)
+		}
+	case advancedQuestion:
+		switch variant {
+		case 0:
+			code = fmt.Sprintf("var p *int\nvar v any = p\n_, hasType := v.(*int)\nfmt.Print(v == nil, hasType, %d)", n)
+			answer = fmt.Sprintf("false true %d", n)
+		case 1:
+			code = fmt.Sprintf("c := make(chan int, 1)\nc <- %d\nclose(c)\na, okA := <-c\nb, okB := <-c\nfmt.Print(a, okA, b, okB)", n)
+			answer = fmt.Sprintf("%d true 0 false", n)
+		case 2:
+			code = fmt.Sprintf("var reads int\nfunc next() int { reads++; return reads }\n\nselect {\ncase <-make(chan int):\ncase make(chan int) <- next():\ndefault:\n    fmt.Print(reads, %d)\n}", n)
+			answer = fmt.Sprintf("1 %d", n)
+		default:
+			code = fmt.Sprintf("type T struct{}\nfunc (*T) Run() {}\n\nvar a any = T{}\nvar b any = &T{}\n_, okA := a.(interface{ Run() })\n_, okB := b.(interface{ Run() })\nfmt.Print(okA, okB, %d)", n)
+			answer = fmt.Sprintf("false true %d", n)
+		}
+	default:
+		switch variant {
+		case 0:
+			code = fmt.Sprintf("var count int\nvar ready bool\nfmt.Print(count, ready, %d)", n)
+			answer = fmt.Sprintf("0 false %d", n)
+		case 1:
+			code = fmt.Sprintf("xs := make([]int, %d, %d)\nfmt.Print(len(xs), cap(xs))", n, n+2)
+			answer = fmt.Sprintf("%d %d", n, n+2)
+		case 2:
+			code = fmt.Sprintf("m := map[string]int{\"stored\": %d}\nvalue, ok := m[\"missing\"]\nfmt.Print(value, ok)", n)
+			answer = "0 false"
+		default:
+			code = fmt.Sprintf("type Box struct { Count int }\nb := Box{Count: %d}\nc := b\nc.Count = %d\nfmt.Print(b.Count, c.Count)", n, n+3)
+			answer = fmt.Sprintf("%d %d", n, n+3)
+		}
+	}
+	return quizQuestion{Prompt: "What values does fmt.Print receive, in order?\n\n" + code, WrittenAnswer: answer}
 }

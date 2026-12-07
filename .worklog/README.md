@@ -171,3 +171,11 @@
 - **Context** The participant wanted a clickable way to see an exercise example or result.
 - **Choice** Generate a small example alongside the exercise and put it in a collapsed disclosure. Show the expected result when a separate model check agrees it follows from the example.
 - **Why** Learners can try the task first and reveal the example immediately when they want to compare their work.
+
+### D18. Tie proficiency goals to reassessment
+
+- **When** Day 4
+- **Area** Assessment and learning path
+- **Context** A learner reached intermediate in Go without knowing the language and saw no change in the roadmap. The participant wanted a retake after finishing a path.
+- **Choice** Ask eight questions and require repeated evidence at intermediate difficulty. Use short written answers for Go at higher levels. Refresh the language tasks when the measured level changes. Offer reassessment after completion and use its result to check the learner's level goal.
+- **Why** The test collects evidence at each level. The learning path can support one level of progress or several project milestones while retaining completed work.
