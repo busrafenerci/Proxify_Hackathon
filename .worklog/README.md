@@ -84,3 +84,12 @@
 - **Choice** Show each step on a vertical timeline with short tasks, an estimated duration and a progress state. Place the AI coach and completion action inside the current step.
 - **Why** Completing a step visibly advances the current marker and keeps all prerequisites in the same view.
 - **Commits** Find with `git log --grep="Decision: D7" --oneline`.
+
+### D8. Use Proxify's navy and indigo accents
+
+- **When** Day 4
+- **Area** Visual design
+- **Context** The participant wanted a lighter timeline with Proxify's colors.
+- **Choice** Use the navy and indigo seen on the Proxify homepage. Keep the content surfaces white or cool gray and reserve indigo for primary actions and the active marker.
+- **Why** The current step stands out through a colored marker, a border and a readable status label.
+- **Commits** Find with `git log --grep="Decision: D8" --oneline`.

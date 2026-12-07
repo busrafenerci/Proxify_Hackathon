@@ -5,58 +5,67 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SkillBridge</title>
 <style>
-:root{font:16px/1.55 system-ui,sans-serif;color:#16291f;background:#f7f7ef}
-*{box-sizing:border-box}body{margin:0}main{width:min(1080px,94%);margin:3rem auto}
-h1,h2,h3,p{margin:0 0 .8rem}h1{font-size:clamp(2.6rem,7vw,4.4rem);line-height:.98;letter-spacing:-.07em}
-.lead{font-size:1.15rem;color:#445549;margin-bottom:2rem}
-.layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.6fr);gap:1rem;align-items:start}
-.panel{background:#fffef9;border:1px solid #d9dfd1;border-radius:1rem;padding:1.25rem}
-label{display:block;font-weight:650;margin-top:.85rem}textarea{display:block;width:100%;margin-top:.3rem;padding:.55rem;border:1px solid #9cae9f;border-radius:.4rem;font:inherit;color:inherit;background:white;resize:vertical}
-select{width:100%;padding:.5rem;font:inherit;border:1px solid #9cae9f;border-radius:.4rem;background:white}
-fieldset{margin:.8rem 0;border:1px solid #d9dfd1;border-radius:.5rem;padding:.7rem}
+:root{
+  font:16px/1.55 system-ui,sans-serif;color:#17182f;background:#f5f6fa;
+  --ink:#17182f;--muted:#55596f;--indigo:#5351f3;--indigo-text:#3936b8;
+  --lavender:#eeedff;--line:#dfe1ee;--input-line:#a6aac2;--surface:#fff;
+}
+*{box-sizing:border-box}body{margin:0}main{width:min(1140px,94%);margin:2rem auto 3rem}
+h1,h2,h3,p{margin:0 0 .8rem}
+.masthead{background:var(--ink);color:white;padding:1.7rem 1.9rem 1.6rem;border-radius:1.15rem;margin-bottom:1.25rem}
+h1{font-size:clamp(2.2rem,6vw,3.65rem);line-height:1.04;letter-spacing:-.065em;margin-bottom:.5rem}
+.lead{font-size:1rem;color:#e0e1fb;margin:0}
+.layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.65fr);gap:1.2rem;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:1rem;padding:1.25rem}
+label{display:block;font-weight:650;margin-top:.85rem}
+textarea,select{width:100%;padding:.55rem;border:1px solid var(--input-line);border-radius:.5rem;font:inherit;color:inherit;background:var(--surface)}
+textarea{display:block;margin-top:.3rem;resize:vertical}
+fieldset{margin:.8rem 0;border:1px solid var(--line);border-radius:.55rem;padding:.7rem}
 fieldset label{font-weight:400;margin-top:.35rem}legend{font-weight:650;white-space:pre-wrap}
 .assessment{margin-bottom:1rem}.question-options{white-space:pre-wrap}
-button{border:1px solid #235738;border-radius:.5rem;padding:.55rem .9rem;background:#235738;color:white;font:inherit;font-weight:650;cursor:pointer;margin-top:.55rem}
-button.secondary{color:#235738;background:white}button:hover{filter:brightness(.9)}:focus-visible{outline:3px solid #ad6309;outline-offset:3px}
-small,.muted{color:#485c4d}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
-.roadmap-summary{display:flex;justify-content:space-between;gap:.4rem 1rem;flex-wrap:wrap;color:#485c4d;font-size:.9rem;margin-bottom:.45rem}
-.roadmap-summary strong{color:#235738}
+button{border:1px solid var(--indigo);border-radius:.53rem;padding:.55rem .9rem;background:var(--indigo);color:white;font:inherit;font-weight:650;cursor:pointer;margin-top:.55rem}
+button.secondary{color:var(--indigo-text);background:var(--surface);border-color:#c5c6e6}
+button:hover{filter:brightness(.94)}:focus-visible{outline:3px solid var(--indigo);outline-offset:3px}
+small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
+.roadmap-summary{display:flex;justify-content:space-between;gap:.4rem 1rem;flex-wrap:wrap;color:var(--muted);font-size:.9rem;margin-bottom:.45rem}
+.roadmap-summary strong{color:var(--ink)}
 .roadmap{list-style:none;margin:1.35rem 0 0;padding:0}
 .roadmap-step{position:relative;padding:0 0 1rem 2.3rem}
-.roadmap-step:not(:last-child)::after{content:"";position:absolute;left:.67rem;top:1rem;bottom:-1rem;width:2px;background:#d5dfd4}
-.roadmap-step.is-complete::after{background:#83a78c}
-.roadmap-marker{position:absolute;z-index:1;left:0;top:.72rem;display:grid;place-items:center;width:1.45rem;height:1.45rem;border-radius:50%;border:2px solid #9aab9a;background:#fffef9;color:#fff;font-size:.77rem;font-weight:750;line-height:1}
-.is-complete .roadmap-marker,.is-current .roadmap-marker{background:#235738;border-color:#235738}
-.is-current .roadmap-marker{box-shadow:0 0 0 4px #dcebd8}
+.roadmap-step:not(:last-child)::after{content:"";position:absolute;left:.67rem;top:1rem;bottom:-1rem;width:2px;background:var(--line)}
+.roadmap-step.is-complete::after{background:#a4a3f2}
+.roadmap-marker{position:absolute;z-index:1;left:0;top:.72rem;display:grid;place-items:center;width:1.45rem;height:1.45rem;border-radius:50%;border:2px solid var(--input-line);background:var(--surface);color:white;font-size:.77rem;font-weight:750;line-height:1}
+.is-complete .roadmap-marker{background:var(--ink);border-color:var(--ink)}
+.is-current .roadmap-marker{background:var(--indigo);border-color:var(--indigo);box-shadow:0 0 0 4px var(--lavender)}
 .is-current .roadmap-marker::before{content:"";width:.42rem;height:.42rem;border-radius:50%;background:white}
-.roadmap-card{padding:.65rem .9rem;border:1px solid #e1e7da;border-radius:.65rem;background:#fbfcf7}
-.is-current .roadmap-card{padding:.8rem .9rem 1rem;background:#edf5e9;border-color:#a2c1a0}
+.roadmap-card{padding:.7rem .9rem;border:1px solid var(--line);border-radius:.7rem;background:#fafafe}
+.is-current .roadmap-card{padding:.8rem .9rem 1rem;background:var(--surface);border-color:#9e9bff;box-shadow:0 4px 16px #2725590d}
 .roadmap-heading{display:flex;align-items:center;justify-content:space-between;gap:.25rem .7rem;flex-wrap:wrap;margin-bottom:.25rem}
-.roadmap-heading h3{margin:0;font-size:1.05rem}.roadmap-time{font-size:.82rem;color:#485c4d;white-space:nowrap}
-.roadmap-status{display:inline-block;color:#485c4d;font-size:.8rem;font-weight:650;margin-bottom:.2rem}
-.is-current .roadmap-status{color:#164527;background:#d9ebd3;border-radius:999px;padding:.12rem .55rem}
-.is-complete .roadmap-status{color:#235738}
+.roadmap-heading h3{margin:0;font-size:1.05rem}.roadmap-time{font-size:.82rem;color:var(--muted);white-space:nowrap}
+.roadmap-status{display:inline-block;color:var(--muted);font-size:.8rem;font-weight:650;margin-bottom:.2rem}
+.is-current .roadmap-status{color:var(--indigo-text);background:var(--lavender);border-radius:999px;padding:.12rem .55rem}
+.is-complete .roadmap-status{color:var(--ink)}
 .roadmap-tasks{margin:.35rem 0 0;padding-left:1.16rem;font-size:.91rem}
-.roadmap-tasks li+li{margin-top:.25rem}.roadmap-tasks li::marker{color:#54755b}
+.roadmap-tasks li+li{margin-top:.25rem}.roadmap-tasks li::marker{color:var(--indigo-text)}
 .roadmap-step:last-child{padding-bottom:0}
 .roadmap-actions{gap:.55rem .7rem}
 .roadmap-action{display:inline-flex;align-items:center;gap:.55rem;min-height:2.75rem;padding:.48rem .75rem;border-radius:.56rem;font-size:.88rem}
-.roadmap-action.complete-action{background:#245939;color:#fff;border-color:#245939}
 .action-check,.action-sparkle{display:grid;place-items:center;flex:none;width:1.2rem;height:1.2rem}
-.action-check{border:1px solid #a8ceb0;border-radius:.27rem;background:#e1f0df;color:#1c4c2e}
-.action-check::after{content:"";width:.51rem;height:.27rem;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-.06rem) rotate(-45deg)}
-.action-sparkle{border-radius:.3rem;background:#e2efe1;color:#245939;font-size:.95rem;line-height:1}
+.action-check{border:1px solid #ffffffb3;border-radius:.27rem;color:white}
+.action-check::after{content:"";width:.5rem;height:.27rem;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-.06rem) rotate(-45deg)}
+.action-sparkle{color:var(--indigo-text);font-size:.95rem;line-height:1}
 #current-step{scroll-margin-top:1rem}
 .comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.75rem;margin:.75rem 0}
-.exercise{background:#fffef9;border:1px solid #c9d8c7;border-radius:.5rem;padding:.8rem;overflow-wrap:anywhere}
-.exercise h4{margin:0 0 .4rem}.exercise p:last-child{margin-bottom:0}progress{width:100%;accent-color:#235738}
-@media(max-width:720px){main{margin:1.5rem auto}.layout{grid-template-columns:1fr}}
+.exercise{background:#f8f8ff;border:1px solid #e4e3f6;border-radius:.55rem;padding:.8rem;overflow-wrap:anywhere}
+.exercise h4{margin:0 0 .4rem}.exercise p:last-child{margin-bottom:0}progress{width:100%;accent-color:var(--indigo)}
+@media(max-width:720px){main{margin:1rem auto}.layout{grid-template-columns:1fr}.masthead{padding:1.25rem}}
 </style>
 </head>
 <body>
 <main>
+<header class="masthead">
 <h1>SkillBridge</h1>
 <p class="lead">Turn your existing skills into a path to your next project.</p>
+</header>
 <div class="layout">
 <div>
 <section class="panel assessment" id="assessment" aria-labelledby="assessment-title">
@@ -149,7 +158,7 @@ small,.muted{color:#485c4d}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     <div class="actions roadmap-actions">
       <form method="post" action="/complete">
         <input type="hidden" name="id" value="{{.ID}}">
-        <button type="submit" class="roadmap-action complete-action"><span class="action-check" aria-hidden="true"></span>Mark complete</button>
+        <button type="submit" class="roadmap-action"><span class="action-check" aria-hidden="true"></span>Mark complete</button>
       </form>
       <form method="post" action="/coach#current-step">
         <button type="submit" class="roadmap-action secondary"><span class="action-sparkle" aria-hidden="true">✦</span>Adapt with AI coach</button>
