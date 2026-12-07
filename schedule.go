@@ -25,7 +25,6 @@ type scheduledStep struct {
 
 type roadmapSchedule struct {
 	studySchedule
-	Today            string
 	FinishDate       string
 	FinishWeek       int
 	RemainingMinutes int
@@ -76,8 +75,8 @@ func planSchedule(preference studySchedule, steps []Step, now time.Time) roadmap
 		preference.WeeklyMinutes = 120
 	}
 	result := roadmapSchedule{
-		studySchedule: preference, Today: today.Format(time.DateOnly),
-		TargetPassed: target.Before(today), ByStep: make(map[string]scheduledStep),
+		studySchedule: preference,
+		TargetPassed:  target.Before(today), ByStep: make(map[string]scheduledStep),
 	}
 	elapsed := 0
 	for _, step := range steps {

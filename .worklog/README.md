@@ -211,3 +211,11 @@
 - **Context** The participant wanted changes to either scheduling field to update the other.
 - **Choice** Use the most recently edited field and the remaining task minutes to calculate the other value. Estimate calendar dates by spreading the weekly budget evenly across the week.
 - **Why** Learners can start from either a deadline or an available weekly budget and immediately see the corresponding plan.
+
+### D23. Recalculate linked scheduling fields on Apply
+
+- **When** Day 4
+- **Area** Scheduling
+- **Context** The participant wanted both inputs to stay editable without live recalculation until choosing **Apply schedule**.
+- **Choice** Record which field was edited last in the browser. Calculate and save the corresponding values together when the form is submitted.
+- **Why** Learners can enter either value without a second field changing while they type.
