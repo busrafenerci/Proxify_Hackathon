@@ -198,7 +198,11 @@ func (a *app) save(w http.ResponseWriter, r *http.Request, profile Profile) bool
 		return false
 	}
 	a.profile = profile
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	target := "/"
+	if r.URL.Path == "/complete" {
+		target = "/#current-step"
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
 	return true
 }
 

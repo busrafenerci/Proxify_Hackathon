@@ -18,8 +18,28 @@ fieldset label{font-weight:400;margin-top:.35rem}legend{font-weight:650;white-sp
 .assessment{margin-bottom:1rem}.question-options{white-space:pre-wrap}
 button{border:1px solid #235738;border-radius:.5rem;padding:.55rem .9rem;background:#235738;color:white;font:inherit;font-weight:650;cursor:pointer;margin-top:.55rem}
 button.secondary{color:#235738;background:white}button:hover{filter:brightness(.9)}:focus-visible{outline:3px solid #ad6309;outline-offset:3px}
-small,.muted{color:#485c4d}.next{background:#e9f2e4;border-radius:.6rem;padding:1rem;margin:1rem 0}
-.actions{display:flex;gap:.55rem;flex-wrap:wrap}ol{padding-left:1.45rem}li{padding:.45rem 0;border-bottom:1px solid #dae2d6}
+small,.muted{color:#485c4d}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
+.roadmap-summary{display:flex;justify-content:space-between;gap:.4rem 1rem;flex-wrap:wrap;color:#485c4d;font-size:.9rem;margin-bottom:.45rem}
+.roadmap-summary strong{color:#235738}
+.roadmap{list-style:none;margin:1.35rem 0 0;padding:0}
+.roadmap-step{position:relative;padding:0 0 1rem 2.3rem}
+.roadmap-step:not(:last-child)::after{content:"";position:absolute;left:.67rem;top:1rem;bottom:-1rem;width:2px;background:#d5dfd4}
+.roadmap-step.is-complete::after{background:#83a78c}
+.roadmap-marker{position:absolute;z-index:1;left:0;top:.72rem;display:grid;place-items:center;width:1.45rem;height:1.45rem;border-radius:50%;border:2px solid #9aab9a;background:#fffef9;color:#fff;font-size:.77rem;font-weight:750;line-height:1}
+.is-complete .roadmap-marker,.is-current .roadmap-marker{background:#235738;border-color:#235738}
+.is-current .roadmap-marker{box-shadow:0 0 0 4px #dcebd8}
+.is-current .roadmap-marker::before{content:"";width:.42rem;height:.42rem;border-radius:50%;background:white}
+.roadmap-card{padding:.65rem .9rem;border:1px solid #e1e7da;border-radius:.65rem;background:#fbfcf7}
+.is-current .roadmap-card{padding:.8rem .9rem 1rem;background:#edf5e9;border-color:#a2c1a0}
+.roadmap-heading{display:flex;align-items:center;justify-content:space-between;gap:.25rem .7rem;flex-wrap:wrap;margin-bottom:.25rem}
+.roadmap-heading h3{margin:0;font-size:1.05rem}.roadmap-time{font-size:.82rem;color:#485c4d;white-space:nowrap}
+.roadmap-status{display:inline-block;color:#485c4d;font-size:.8rem;font-weight:650;margin-bottom:.2rem}
+.is-current .roadmap-status{color:#164527;background:#d9ebd3;border-radius:999px;padding:.12rem .55rem}
+.is-complete .roadmap-status{color:#235738}
+.roadmap-tasks{margin:.35rem 0 0;padding-left:1.16rem;font-size:.91rem}
+.roadmap-tasks li+li{margin-top:.25rem}.roadmap-tasks li::marker{color:#54755b}
+.roadmap-step:last-child{padding-bottom:0}
+#current-step{scroll-margin-top:1rem}
 .comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.75rem;margin:.75rem 0}
 .exercise{background:#fffef9;border:1px solid #c9d8c7;border-radius:.5rem;padding:.8rem;overflow-wrap:anywhere}
 .exercise h4{margin:0 0 .4rem}.exercise p:last-child{margin-bottom:0}progress{width:100%;accent-color:#235738}
@@ -92,15 +112,23 @@ small,.muted{color:#485c4d}.next{background:#e9f2e4;border-radius:.6rem;padding:
 </div>
 <section class="panel" aria-labelledby="path-title">
   <h2 id="path-title">Learning path</h2>
-  <p class="muted">{{.Completed}} of {{len .Steps}} complete · {{.Minutes}} min remaining</p>
-  {{if .Steps}}<progress value="{{.Completed}}" max="{{len .Steps}}" aria-label="Learning path progress"></progress>{{end}}
-  {{with .Next}}
-  <section class="next" aria-labelledby="next-title">
-    <h3 id="next-title">Next up · {{.Name}}</h3>
+  {{if .Steps}}
+  <div class="roadmap-summary"><strong>{{.Completed}} of {{len .Steps}} complete</strong><span>{{.Minutes}} min remaining</span></div>
+  <progress value="{{.Completed}}" max="{{len .Steps}}" aria-label="Learning path progress"></progress>
+  {{if not .Next}}<p>You completed your learning path.</p>{{end}}
+  <ol class="roadmap" aria-label="Learning roadmap">
+  {{range .Steps}}
+  {{$current := and $.Next (eq .ID $.Next.ID)}}
+  <li class="roadmap-step{{if .Done}} is-complete{{else if $current}} is-current{{end}}"{{if $current}} id="current-step" aria-current="step"{{end}}>
+    <span class="roadmap-marker" aria-hidden="true">{{if .Done}}✓{{end}}</span>
+    <div class="roadmap-card">
+    {{if $current}}<span class="roadmap-status">You are here</span>{{end}}
+    <div class="roadmap-heading"><h3>{{.Name}}</h3><span class="roadmap-time">{{.Minutes}} min</span></div>
+    {{if $current}}
     <div class="comparison">
       <div class="exercise">
         <h4>Standard exercise</h4>
-        <p>{{.Task}}</p>
+        {{template "roadmap-tasks" .Tasks}}
       </div>
       {{with $.Advice}}
       <div class="exercise">
@@ -116,19 +144,23 @@ small,.muted{color:#485c4d}.next{background:#e9f2e4;border-radius:.6rem;padding:
         <input type="hidden" name="id" value="{{.ID}}">
         <button>Mark complete</button>
       </form>
-      <form method="post" action="/coach"><button class="secondary">Adapt with AI coach</button></form>
+      <form method="post" action="/coach#current-step"><button class="secondary">Adapt with AI coach</button></form>
     </div>
     {{if $.Status}}<p role="status">{{$.Status}}</p>{{end}}
-  </section>
-  {{else}}<p>{{if .Steps}}You completed your learning path.{{else}}Add a target skill to create a path.{{end}}</p>{{end}}
-  {{if .Steps}}
-  <h3>Skill gaps and prerequisites</h3>
-  <ol>
-  {{range .Steps}}<li><strong>{{.Name}}</strong> · {{.Minutes}} min{{if .Done}} · Complete{{end}}<br>{{.Task}}</li>{{end}}
-  </ol>
+    {{else}}
+    <span class="roadmap-status">{{if .Done}}Complete{{else}}Upcoming{{end}}</span>
+    {{template "roadmap-tasks" .Tasks}}
+    {{end}}
+    </div>
+  </li>
   {{end}}
+  </ol>
+  {{else}}<p class="muted">Add a language or technology to your goal to create a path.</p>{{end}}
 </section>
 </div>
 </main>
 </body>
 </html>
+{{define "roadmap-tasks"}}
+<ul class="roadmap-tasks">{{range .}}<li>{{.}}</li>{{end}}</ul>
+{{end}}

@@ -75,3 +75,12 @@
 - **Choice** Generate on demand. Preserve the current question if generation of a follow-up fails, so the learner can retry without restarting.
 - **Why** The model spends time only on questions the learner actually reaches. The answer key is still checked before each question appears.
 - **Commits** Find with `git log --grep="Decision: D6" --oneline`.
+
+### D7. Show roadmap progress on a timeline
+
+- **When** Day 4
+- **Area** Learning path interface
+- **Context** The participant wanted to see their position in the roadmap and scan the tasks one by one.
+- **Choice** Show each step on a vertical timeline with short tasks, an estimated duration and a progress state. Place the AI coach and completion action inside the current step.
+- **Why** Completing a step visibly advances the current marker and keeps all prerequisites in the same view.
+- **Commits** Find with `git log --grep="Decision: D7" --oneline`.

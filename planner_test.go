@@ -2,8 +2,34 @@ package main
 
 import (
 	"encoding/json"
+	"html/template"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
+
+func TestRoadmapShowsCurrentStepAndBulletTasks(t *testing.T) {
+	a := app{
+		page: template.Must(template.New("index").Parse(indexHTML)),
+		profile: Profile{
+			Required: []string{"Golang", "API", "Docker"},
+			Done:     map[string]bool{"golang": true},
+		},
+	}
+	page := httptest.NewRecorder()
+	a.show(page, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := page.Body.String()
+	for _, label := range []string{"1 of 3 complete", "You are here", "Upcoming", "roadmap-tasks", "Define the request and response."} {
+		if !strings.Contains(body, label) {
+			t.Errorf("roadmap missing %q", label)
+		}
+	}
+	if strings.Count(body, `aria-current="step"`) != 1 ||
+		!strings.Contains(strings.SplitN(body, `aria-current="step"`, 2)[1], `name="id" value="api"`) {
+		t.Fatal("expected API to be the only current step")
+	}
+}
 
 func TestOfficialGraphPreservesCommonProgress(t *testing.T) {
 	var skills []Skill

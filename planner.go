@@ -29,9 +29,10 @@ type Profile struct {
 }
 
 type Step struct {
-	ID, Name, Task string
-	Minutes        int
-	Done           bool
+	ID, Name string
+	Tasks    []string
+	Minutes  int
+	Done     bool
 }
 
 func key(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
@@ -86,27 +87,30 @@ func (g Graph) plan(profile Profile) []Step {
 				add(parent.Name)
 			}
 		}
-		task := fmt.Sprintf("Build a small example using %s for your goal. Write down how you verified the result.", name)
+		tasks := []string{
+			fmt.Sprintf("Build a small example using %s for your goal.", name),
+			"Write down how you verified the result.",
+		}
 		minutes := 40
 		switch id {
 		case "golang":
-			task = "Read CSV rows into Go structs. Return a descriptive error for a missing field, with its line number."
+			tasks = []string{"Read CSV rows into Go structs.", "Report missing fields with the CSV line number."}
 		case "api":
-			task = "Define the request and response, including how a successful import and an invalid row are represented."
+			tasks = []string{"Define the request and response.", "Describe how to represent successful imports and invalid rows."}
 		case "rest api":
-			task = "Expose POST /validate and return a JSON summary of valid rows and errors."
+			tasks = []string{"Expose POST /validate.", "Return a JSON summary of valid rows and errors."}
 		case "qa":
-			task = "List acceptance cases for a valid file, an empty file and malformed rows."
+			tasks = []string{"Describe the expected result for a valid file.", "Add acceptance cases for empty files and malformed rows."}
 		case "automation testing":
-			task = "Turn the acceptance cases into table-driven tests and verify that one deliberate regression fails."
+			tasks = []string{"Turn the acceptance cases into table-driven tests.", "Introduce a deliberate regression and check that a test fails."}
 		}
 		if level == "beginner" {
 			minutes = 25
 		} else if level == "intermediate" {
 			minutes = 15
-			task = fmt.Sprintf("Build a small %s example for your goal and test one edge case.", name)
+			tasks = []string{fmt.Sprintf("Build a small %s example for your goal.", name), "Test one edge case."}
 		}
-		steps = append(steps, Step{id, name, task, minutes, profile.Done[id]})
+		steps = append(steps, Step{id, name, tasks, minutes, profile.Done[id]})
 	}
 	for _, name := range profile.Required {
 		add(name)
