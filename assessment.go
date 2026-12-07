@@ -208,6 +208,10 @@ func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	a.generating = false
+	if a.topicSets == nil {
+		a.topicSets = make(map[string]int)
+	}
+	a.topicSets[language] = (topicSet + 1) % len(quizTopics[language])
 	if err == nil {
 		a.quiz = next
 		for _, question := range next.Questions {
@@ -218,17 +222,22 @@ func (a *app) startQuiz(w http.ResponseWriter, r *http.Request) {
 		}
 		if a.recent == nil {
 			a.recent = make(map[string][]string)
-			a.topicSets = make(map[string]int)
 		}
 		a.recent[language] = recent
-		a.topicSets[language] = (topicSet + 1) % len(quizTopics[language])
 	}
 	a.mu.Unlock()
 	if err != nil {
-		if errors.Is(err, errInvalidQuiz) {
+		switch {
+		case errors.Is(err, errModelUnconfigured):
+			a.render(w, r, "Connect an AI model before generating questions. See Configure the AI coach in README.md.")
+		case errors.Is(err, errInvalidQuiz):
 			log.Print(err)
+			a.render(w, r, "The generated questions did not pass the answer check. Try a fresh set.")
+		case errors.Is(err, context.DeadlineExceeded):
+			a.render(w, r, "The AI model took too long to respond. Try a fresh set.")
+		default:
+			a.render(w, r, "The AI model is unavailable. Check the configured model and try again.")
 		}
-		a.render(w, r, "Fresh questions are unavailable right now. Try again shortly.")
 		return
 	}
 	http.Redirect(w, r, "/#assessment", http.StatusSeeOther)

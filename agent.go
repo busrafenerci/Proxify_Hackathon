@@ -18,6 +18,8 @@ type CoachAdvice struct {
 	DoneWhen string `json:"done_when"`
 }
 
+var errModelUnconfigured = errors.New("model is unconfigured")
+
 func coach(ctx context.Context, profile Profile, step Step) (*CoachAdvice, error) {
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
@@ -84,7 +86,7 @@ func modelBody(parameters map[string]any) ([]byte, error) {
 func requestModel(ctx context.Context, body []byte, target any) error {
 	endpoint := os.Getenv("SKILLBRIDGE_LLM_URL")
 	if endpoint == "" || os.Getenv("SKILLBRIDGE_LLM_MODEL") == "" {
-		return errors.New("model is unconfigured")
+		return errModelUnconfigured
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
