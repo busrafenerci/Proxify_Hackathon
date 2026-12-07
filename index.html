@@ -39,6 +39,13 @@ small,.muted{color:#485c4d}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 .roadmap-tasks{margin:.35rem 0 0;padding-left:1.16rem;font-size:.91rem}
 .roadmap-tasks li+li{margin-top:.25rem}.roadmap-tasks li::marker{color:#54755b}
 .roadmap-step:last-child{padding-bottom:0}
+.roadmap-actions{gap:.55rem .7rem}
+.roadmap-action{display:inline-flex;align-items:center;gap:.55rem;min-height:2.75rem;padding:.48rem .75rem;border-radius:.56rem;font-size:.88rem}
+.roadmap-action.complete-action{background:#245939;color:#fff;border-color:#245939}
+.action-check,.action-sparkle{display:grid;place-items:center;flex:none;width:1.2rem;height:1.2rem}
+.action-check{border:1px solid #a8ceb0;border-radius:.27rem;background:#e1f0df;color:#1c4c2e}
+.action-check::after{content:"";width:.51rem;height:.27rem;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-.06rem) rotate(-45deg)}
+.action-sparkle{border-radius:.3rem;background:#e2efe1;color:#245939;font-size:.95rem;line-height:1}
 #current-step{scroll-margin-top:1rem}
 .comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.75rem;margin:.75rem 0}
 .exercise{background:#fffef9;border:1px solid #c9d8c7;border-radius:.5rem;padding:.8rem;overflow-wrap:anywhere}
@@ -139,12 +146,14 @@ small,.muted{color:#485c4d}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
       </div>
       {{end}}
     </div>
-    <div class="actions">
+    <div class="actions roadmap-actions">
       <form method="post" action="/complete">
         <input type="hidden" name="id" value="{{.ID}}">
-        <button>Mark complete</button>
+        <button type="submit" class="roadmap-action complete-action"><span class="action-check" aria-hidden="true"></span>Mark complete</button>
       </form>
-      <form method="post" action="/coach#current-step"><button class="secondary">Adapt with AI coach</button></form>
+      <form method="post" action="/coach#current-step">
+        <button type="submit" class="roadmap-action secondary"><span class="action-sparkle" aria-hidden="true">✦</span>Adapt with AI coach</button>
+      </form>
     </div>
     {{if $.Status}}<p role="status">{{$.Status}}</p>{{end}}
     {{else}}
