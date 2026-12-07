@@ -89,13 +89,15 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, assessmentStatus st
 		Profile                            Profile
 		Status, AssessmentStatus, CVStatus string
 		Results, Languages                 []string
+		TargetOptions                      []targetOption
 		Quiz                               *quiz
 		Advice                             *CoachAdvice
 		Steps                              []Step
 		Next                               *Step
 		Completed, Minutes                 int
 	}{Profile: profile, Steps: steps,
-		Quiz: activeQuiz, Languages: assessmentLanguages, AssessmentStatus: assessmentStatus}
+		Quiz: activeQuiz, Languages: assessmentLanguages, AssessmentStatus: assessmentStatus,
+		TargetOptions: a.graph.targetOptions(profile.Required)}
 	if r.URL.Path == "/profile/cv" {
 		view.CVStatus, view.AssessmentStatus = view.AssessmentStatus, ""
 	}
@@ -158,10 +160,16 @@ func (a *app) update(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	profile := a.profile
-	if profile.Goal != goal {
-		profile.Goal = goal
+	if r.PostForm.Has("targets_present") {
+		requested := r.PostForm["target"]
+		if r.PostFormValue("action") == "suggest" {
+			requested = append(requested, a.graph.suggest(goal)...)
+		}
+		profile.Required = a.graph.selectedTargets(requested, profile.Required)
+	} else if profile.Goal != goal {
 		profile.Required = a.graph.suggest(goal)
 	}
+	profile.Goal = goal
 	a.save(w, r, profile)
 }
 

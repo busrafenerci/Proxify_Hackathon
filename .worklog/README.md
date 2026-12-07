@@ -93,3 +93,12 @@
 - **Choice** Use the navy and indigo seen on the Proxify homepage. Keep the content surfaces white or cool gray and reserve indigo for primary actions and the active marker.
 - **Why** The current step stands out through a colored marker, a border and a readable status label.
 - **Commits** Find with `git log --grep="Decision: D8" --oneline`.
+
+### D9. Combine several skill targets into one roadmap
+
+- **When** Day 4
+- **Area** Planning and interface
+- **Context** Learners can bring several existing skills and want to develop several others while working toward one project.
+- **Choice** Add a searchable multi-select backed by the official skill graph. Show common prerequisites once and explain which steps they precede.
+- **Why** The learner sees one current step while completion records remain tied to skills across target changes.
+- **Commits** Find with `git log --grep="Decision: D9" --oneline`.

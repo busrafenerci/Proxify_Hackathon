@@ -29,10 +29,60 @@ type Profile struct {
 }
 
 type Step struct {
-	ID, Name string
-	Tasks    []string
-	Minutes  int
-	Done     bool
+	ID, Name        string
+	Tasks           []string
+	PrerequisiteFor []string
+	Minutes         int
+	Done            bool
+}
+
+type targetOption struct {
+	Name     string
+	Selected bool
+}
+
+func (g Graph) targetOptions(selected []string) []targetOption {
+	options := make([]targetOption, 0, len(g.byName)+len(selected))
+	seen := make(map[string]bool)
+	for _, name := range selected {
+		id := key(name)
+		if id == "" || seen[id] {
+			continue
+		}
+		if skill, ok := g.byName[id]; ok {
+			name = skill.Name
+		}
+		options = append(options, targetOption{name, true})
+		seen[id] = true
+	}
+	var available []string
+	for id, skill := range g.byName {
+		if !seen[id] {
+			available = append(available, skill.Name)
+		}
+	}
+	sort.Strings(available)
+	for _, name := range available {
+		options = append(options, targetOption{name, false})
+	}
+	return options
+}
+
+func (g Graph) selectedTargets(requested, previous []string) []string {
+	known := make(map[string]string, len(g.byName)+len(previous))
+	for _, option := range g.targetOptions(previous) {
+		known[key(option.Name)] = option.Name
+	}
+	seen := make(map[string]bool)
+	var targets []string
+	for _, item := range requested {
+		id := key(item)
+		if name, ok := known[id]; ok && !seen[id] {
+			targets = append(targets, name)
+			seen[id] = true
+		}
+	}
+	return targets
 }
 
 func key(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
@@ -70,6 +120,7 @@ func (g Graph) suggest(goal string) []string {
 func (g Graph) plan(profile Profile) []Step {
 	var steps []Step
 	seen := make(map[string]bool)
+	positions := make(map[string]int)
 	var add func(string)
 	add = func(name string) {
 		id := key(name)
@@ -85,6 +136,9 @@ func (g Graph) plan(profile Profile) []Step {
 			name = skill.Name
 			if parent, found := g.byID[skill.Parent]; found {
 				add(parent.Name)
+				if index, included := positions[key(parent.Name)]; included {
+					steps[index].PrerequisiteFor = append(steps[index].PrerequisiteFor, name)
+				}
 			}
 		}
 		tasks := []string{
@@ -103,6 +157,8 @@ func (g Graph) plan(profile Profile) []Step {
 			tasks = []string{"Describe the expected result for a valid file.", "Add acceptance cases for empty files and malformed rows."}
 		case "automation testing":
 			tasks = []string{"Turn the acceptance cases into table-driven tests.", "Introduce a deliberate regression and check that a test fails."}
+		case "docker":
+			tasks = []string{"Package the project in an image using a Dockerfile.", "Run the container and verify that the project still works."}
 		}
 		if level == "beginner" {
 			minutes = 25
@@ -110,7 +166,8 @@ func (g Graph) plan(profile Profile) []Step {
 			minutes = 15
 			tasks = []string{fmt.Sprintf("Build a small %s example for your goal.", name), "Test one edge case."}
 		}
-		steps = append(steps, Step{id, name, tasks, minutes, profile.Done[id]})
+		positions[id] = len(steps)
+		steps = append(steps, Step{ID: id, Name: name, Tasks: tasks, Minutes: minutes, Done: profile.Done[id]})
 	}
 	for _, name := range profile.Required {
 		add(name)

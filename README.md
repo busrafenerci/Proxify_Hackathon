@@ -8,7 +8,7 @@ Install Go 1.23 or later. Run `go run .` from this directory and open http://127
 
 This prototype keeps one local profile in `profile.json`. Select a language and answer one question at a time. A correct foundations answer unlocks intermediate, and a correct intermediate answer unlocks advanced. A missed foundations answer opens a second foundations question and then ends the assessment. A missed intermediate answer ends the assessment at beginner. The server generates only the question needed for the current step and cross-checks its proposed answer with a separate model call before showing it. The short quiz provides a starting estimate that shapes the relevant step in the learning path.
 
-You can import a text-based PDF or UTF-8 TXT CV (up to 4 MB). The server extracts text locally, matches it against the Proxify skill graph, and keeps only detected skill names. Scanned PDFs require OCR before import. Only assessment answers set a level. Editing the goal updates target skills from the graph and preserves existing completion records for matching skills.
+You can import a text-based PDF or UTF-8 TXT CV (up to 4 MB). The server extracts text locally, matches it against the Proxify skill graph, and keeps only detected skill names. Scanned PDFs require OCR before import. Only assessment answers set a level. In **Target skills**, select one or more skills to develop. **Add skills from goal** also adds graph skills found in the goal description. The roadmap combines selected goals with their prerequisites, lists shared steps once, and keeps completion records when the plan changes.
 
 ## Configure the AI coach
 

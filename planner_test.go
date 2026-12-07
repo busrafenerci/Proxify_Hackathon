@@ -5,9 +5,28 @@ import (
 	"html/template"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 )
+
+func TestSelectedTargetsKeepOrderAndSharePrerequisites(t *testing.T) {
+	graph := newGraph([]Skill{
+		{ID: 1, Name: "API"},
+		{ID: 2, Name: "REST API", Parent: 1},
+		{ID: 3, Name: "GraphQL", Parent: 1},
+		{ID: 4, Name: "Docker"},
+	})
+	targets := graph.selectedTargets([]string{"REST API", "GraphQL", "rest api", "Docker", "Unknown"}, nil)
+	if !reflect.DeepEqual(targets, []string{"REST API", "GraphQL", "Docker"}) {
+		t.Fatalf("unexpected selected targets: %v", targets)
+	}
+	steps := graph.plan(Profile{Required: targets, Done: map[string]bool{"api": true}})
+	if len(steps) != 4 || steps[0].ID != "api" || !steps[0].Done ||
+		!reflect.DeepEqual(steps[0].PrerequisiteFor, []string{"REST API", "GraphQL"}) {
+		t.Fatalf("shared prerequisite did not preserve completion and both links: %+v", steps)
+	}
+}
 
 func TestRoadmapShowsCurrentStepAndBulletTasks(t *testing.T) {
 	a := app{

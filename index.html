@@ -42,6 +42,7 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 .roadmap-heading{display:flex;align-items:center;justify-content:space-between;gap:.25rem .7rem;flex-wrap:wrap;margin-bottom:.25rem}
 .roadmap-heading h3{margin:0;font-size:1.05rem}.roadmap-time{font-size:.82rem;color:var(--muted);white-space:nowrap}
 .roadmap-status{display:inline-block;color:var(--muted);font-size:.8rem;font-weight:650;margin-bottom:.2rem}
+.roadmap-reason{margin:.25rem 0 .35rem;font-size:.83rem;color:var(--muted)}
 .is-current .roadmap-status{color:var(--indigo-text);background:var(--lavender);border-radius:999px;padding:.12rem .55rem}
 .is-complete .roadmap-status{color:var(--ink)}
 .roadmap-tasks{margin:.35rem 0 0;padding-left:1.16rem;font-size:.91rem}
@@ -57,6 +58,13 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 .comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.75rem;margin:.75rem 0}
 .exercise{background:#f8f8ff;border:1px solid #e4e3f6;border-radius:.55rem;padding:.8rem;overflow-wrap:anywhere}
 .exercise h4{margin:0 0 .4rem}.exercise p:last-child{margin-bottom:0}progress{width:100%;accent-color:var(--indigo)}
+.target-picker{margin-top:1rem;border:1px solid var(--line);border-radius:.65rem;padding:.7rem .8rem}
+.target-picker summary{color:var(--ink);font-weight:650;cursor:pointer}
+.target-count{font-size:.8rem;font-weight:500;color:var(--muted);margin-left:.35rem}
+.target-search{display:block;width:100%;margin:.6rem 0 .35rem;padding:.48rem .6rem;border:1px solid var(--input-line);border-radius:.48rem;font:inherit}
+.target-list{max-height:10rem;overflow:auto;scrollbar-gutter:stable}
+.target-choice{display:block;margin:0;padding:.32rem 0;font-weight:500;cursor:pointer}
+.target-choice[hidden]{display:none}.target-choice input{accent-color:var(--indigo);margin:0 .4rem 0 0}
 @media(max-width:720px){main{margin:1rem auto}.layout{grid-template-columns:1fr}.masthead{padding:1.25rem}}
 </style>
 </head>
@@ -118,10 +126,22 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
   {{end}}
   <form method="post" action="/profile">
     <label for="goal">Goal</label>
-    <small id="goal-help">Include a language or technology you want to learn.</small>
+    <small id="goal-help">Describe what you want to build or achieve.</small>
     <textarea name="goal" id="goal" rows="2" aria-describedby="goal-help" required>{{.Profile.Goal}}</textarea>
+    <input type="hidden" name="targets_present" value="1">
+    <details class="target-picker" id="target-picker" open>
+      <summary>Target skills <span class="target-count" id="target-count">{{len .Profile.Required}} selected</span></summary>
+      <input class="target-search" id="target-search" type="search" placeholder="Search skills" aria-label="Search target skills">
+      <div class="target-list" role="group" aria-label="Target skills">
+        {{range .TargetOptions}}
+        <label class="target-choice"><input type="checkbox" name="target" value="{{.Name}}"{{if .Selected}} checked{{end}}> {{.Name}}</label>
+        {{end}}
+        <p class="muted" id="no-target-results" role="status" hidden>No matching skills.</p>
+      </div>
+    </details>
     <div class="actions">
       <button>Update learning path</button>
+      <button class="secondary" name="action" value="suggest">Add skills from goal</button>
     </div>
   </form>
 </section>
@@ -140,6 +160,9 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     <div class="roadmap-card">
     {{if $current}}<span class="roadmap-status">You are here</span>{{end}}
     <div class="roadmap-heading"><h3>{{.Name}}</h3><span class="roadmap-time">{{.Minutes}} min</span></div>
+    {{if .PrerequisiteFor}}
+    <p class="roadmap-reason">Before {{range $index, $name := .PrerequisiteFor}}{{if $index}}, {{end}}{{$name}}{{end}}</p>
+    {{end}}
     {{if $current}}
     <div class="comparison">
       <div class="exercise">
@@ -177,6 +200,22 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 </section>
 </div>
 </main>
+<script>
+const targetPicker = document.querySelector('#target-picker');
+const targetSearch = document.querySelector('#target-search');
+const targetChoices = [...targetPicker.querySelectorAll('.target-choice')];
+targetSearch.addEventListener('input', () => {
+  const query = targetSearch.value.toLowerCase().trim();
+  for (const choice of targetChoices) {
+    choice.hidden = !choice.textContent.toLowerCase().includes(query);
+  }
+  document.querySelector('#no-target-results').hidden = targetChoices.some(choice => !choice.hidden);
+});
+targetPicker.addEventListener('change', () => {
+  const selected = targetPicker.querySelectorAll('input[name="target"]:checked').length;
+  document.querySelector('#target-count').textContent = selected + ' selected';
+});
+</script>
 </body>
 </html>
 {{define "roadmap-tasks"}}
