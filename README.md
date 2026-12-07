@@ -10,6 +10,8 @@ This prototype keeps one local profile in `profile.json`. Select a language and 
 
 You can import a text-based PDF or UTF-8 TXT CV (up to 4 MB). The server extracts text locally, matches it against the Proxify skill graph, and keeps only detected skill names. Scanned PDFs require OCR before import. The profile can also store an optional experience type, such as coursework, personal projects or professional work. Only assessment answers set a skill level. Changing **Language** immediately switches the primary skill in the roadmap, using any saved assessment for that language. The roadmap header lists all languages covered by the plan and highlights the active one. In **Target skills**, select additional skills to develop. **Add skills from goal** adds graph skills found in the goal description. The roadmap lists shared prerequisites once and keeps completion records when the plan changes.
 
+Set **Finish by** and **Study minutes per week** above the timeline. The two-month target and 120-minute weekly budget are editable defaults. The timeline assigns unfinished steps to rolling weeks, allows a step to span weeks, and flags work that falls beyond the target date.
+
 ## Configure the AI coach
 
 Set `SKILLBRIDGE_LLM_URL` to your provider's full OpenAI-compatible Chat Completions endpoint and `SKILLBRIDGE_LLM_MODEL` to its model name. Use a provider that supports JSON Schema structured outputs. Set `SKILLBRIDGE_LLM_KEY` when the provider requires a token. Click **Adapt with AI coach** to send the profile and next step to that configured provider and get a tailored exercise. An unavailable provider leaves the standard exercise and progress controls usable.

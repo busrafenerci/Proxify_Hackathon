@@ -20,6 +20,9 @@ uses the learner's profile to adapt the current exercise and suggest a testable
 completion criterion. The standard exercise and progress controls remain
 available during provider errors.
 
+A target date and weekly time budget turn the roadmap into a weekly study
+schedule, with steps beyond the target highlighted.
+
 Stack built in
 Go, server-rendered HTML, local JSON persistence, dslipak/pdf, and a configurable OpenAI-compatible model.
 

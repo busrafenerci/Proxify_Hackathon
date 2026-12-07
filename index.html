@@ -33,6 +33,12 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 .path-heading h2{margin:0}.path-languages{display:flex;gap:.35rem;flex-wrap:wrap;list-style:none;margin:0;padding:0}
 .path-language{color:var(--indigo-text);font-size:.8rem;font-weight:650;padding:.13rem .5rem;border:1px solid var(--line);border-radius:999px}
 .path-language.is-primary{background:var(--lavender);border-color:transparent}
+.schedule-form{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(8rem,1fr) auto;align-items:end;gap:.6rem;margin:0 0 .6rem;padding:.75rem;background:#fafafe;border:1px solid var(--line);border-radius:.65rem}
+.schedule-form label{font-size:.8rem;margin:0;line-height:1.4}
+.schedule-form input{display:block;width:100%;min-width:0;margin-top:.25rem;padding:.43rem .5rem;border:1px solid var(--input-line);border-radius:.45rem;background:var(--surface);color:var(--ink);font:inherit;font-size:.9rem}
+.schedule-form button{margin:0;font-size:.82rem;min-height:2.35rem}
+.schedule-status{font-size:.85rem;color:var(--muted);margin:0 0 .8rem}
+.schedule-status.is-late,.roadmap-time .is-late{color:#8a3b16}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .roadmap{list-style:none;margin:1.35rem 0 0;padding:0}
 .roadmap-step{position:relative;padding:0 0 1rem 2.3rem}
@@ -46,6 +52,7 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 .is-current .roadmap-card{padding:.8rem .9rem 1rem;background:var(--surface);border-color:#9e9bff;box-shadow:0 4px 16px #2725590d}
 .roadmap-heading{display:flex;align-items:center;justify-content:space-between;gap:.25rem .7rem;flex-wrap:wrap;margin-bottom:.25rem}
 .roadmap-heading h3{margin:0;font-size:1.05rem}.roadmap-time{font-size:.82rem;color:var(--muted);white-space:nowrap}
+.roadmap-week{color:var(--indigo-text);font-weight:650;margin-right:.4rem}
 .roadmap-status{display:inline-block;color:var(--muted);font-size:.8rem;font-weight:650;margin-bottom:.2rem}
 .roadmap-reason{margin:.25rem 0 .35rem;font-size:.83rem;color:var(--muted)}
 .is-current .roadmap-status{color:var(--indigo-text);background:var(--lavender);border-radius:999px;padding:.12rem .55rem}
@@ -71,6 +78,7 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
 .target-choice{display:block;margin:0;padding:.32rem 0;font-weight:500;cursor:pointer}
 .target-choice[hidden]{display:none}.target-choice input{accent-color:var(--indigo);margin:0 .4rem 0 0}
 @media(max-width:720px){main{margin:1rem auto}.layout{grid-template-columns:1fr}.masthead{padding:1.25rem}}
+@media(max-width:480px){.schedule-form{grid-template-columns:repeat(2,minmax(0,1fr))}.schedule-form button{grid-column:1/-1;justify-self:start}}
 </style>
 </head>
 <body>
@@ -170,6 +178,23 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     </ul>
     {{end}}
   </div>
+  <form class="schedule-form" method="post" action="/profile/schedule">
+    <label for="target-date">Finish by
+      <input type="date" id="target-date" name="target_date" value="{{.Schedule.TargetDate}}" min="{{.Schedule.Today}}" required>
+    </label>
+    <label for="weekly-minutes">Study minutes per week
+      <input type="number" id="weekly-minutes" name="weekly_minutes" value="{{.Schedule.WeeklyMinutes}}" min="15" max="2400" required>
+    </label>
+    <button type="submit" class="secondary">Apply schedule</button>
+  </form>
+  {{if .Schedule.FinishWeek}}
+  <p class="schedule-status{{if .Schedule.BeyondTarget}} is-late{{end}}">
+    Estimated finish <strong>Week {{.Schedule.FinishWeek}}</strong>
+    {{if .Schedule.TargetPassed}}· Target date has passed
+    {{else if .Schedule.BeyondTarget}}· Exceeds your target date
+    {{else}}· Fits your target date{{end}}
+  </p>
+  {{end}}
   {{if .Steps}}
   <div class="roadmap-summary"><strong>{{.Completed}} of {{len .Steps}} complete</strong><span>{{.Minutes}} min remaining</span></div>
   <progress value="{{.Completed}}" max="{{len .Steps}}" aria-label="Learning path progress"></progress>
@@ -181,7 +206,10 @@ small,.muted{color:var(--muted)}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
     <span class="roadmap-marker" aria-hidden="true">{{if .Done}}✓{{end}}</span>
     <div class="roadmap-card">
     {{if $current}}<span class="roadmap-status">You are here</span>{{end}}
-    <div class="roadmap-heading"><h3>{{.Name}}</h3><span class="roadmap-time">{{.Minutes}} min</span></div>
+    <div class="roadmap-heading">
+      <h3>{{.Name}}</h3>
+      <span class="roadmap-time">{{with index $.Schedule.ByStep .ID}}<span class="roadmap-week{{if .BeyondTarget}} is-late{{end}}">{{.Weeks}} ·</span>{{end}}{{.Minutes}} min</span>
+    </div>
     {{if .PrerequisiteFor}}
     <p class="roadmap-reason">Before {{range $index, $name := .PrerequisiteFor}}{{if $index}}, {{end}}{{$name}}{{end}}</p>
     {{end}}

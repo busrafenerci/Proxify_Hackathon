@@ -138,3 +138,12 @@
 - **Choice** Ask six questions in pairs. Advance to the next difficulty after two correct answers in the same pair, otherwise keep the current difficulty.
 - **Why** A learner who is ready can explore all three levels, and a learner who needs foundations gets more practice at that level.
 - **Commits** `97c3093`
+
+### D14. Schedule the remaining roadmap around a time budget
+
+- **When** Day 4
+- **Area** Learning path and progress
+- **Context** The participant wanted plans that fit a deadline such as the next two months.
+- **Choice** Put an editable target date and weekly study budget above the timeline. Allocate unfinished steps to weeks in roadmap order and flag work beyond the target.
+- **Why** Learners can see the feasibility of a plan while keeping their completed steps and chosen goals.
+- **Commits** Find with `git log --grep="Decision: D14" --oneline`.

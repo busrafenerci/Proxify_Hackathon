@@ -76,6 +76,7 @@ func main() {
 	mux.HandleFunc("POST /profile", a.update)
 	mux.HandleFunc("POST /profile/cv", a.importCV)
 	mux.HandleFunc("POST /profile/language", a.switchLanguage)
+	mux.HandleFunc("POST /profile/schedule", a.updateSchedule)
 	mux.HandleFunc("POST /complete", a.complete)
 	mux.HandleFunc("POST /coach", a.show)
 	mux.HandleFunc("POST /assessment/start", a.startQuiz)
@@ -105,6 +106,7 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, assessmentStatus st
 		Language                           string
 		Results, Languages, PathLanguages  []string
 		ExperienceOptions                  []string
+		Schedule                           roadmapSchedule
 		TargetOptions                      []targetOption
 		Quiz                               *quiz
 		Advice                             *CoachAdvice
@@ -114,7 +116,7 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, assessmentStatus st
 	}{Profile: profile, Steps: steps,
 		Quiz: activeQuiz, Language: profile.activeLanguage(), Languages: assessmentLanguages, AssessmentStatus: assessmentStatus,
 		TargetOptions: a.graph.targetOptions(profile.Required), PathLanguages: roadmapLanguages(profile, steps),
-		ExperienceOptions: experienceOptions}
+		ExperienceOptions: experienceOptions, Schedule: planSchedule(profile.Schedule, steps, time.Now())}
 	if r.URL.Path == "/profile/cv" {
 		view.CVStatus, view.AssessmentStatus = view.AssessmentStatus, ""
 	}
@@ -287,6 +289,8 @@ func (a *app) save(w http.ResponseWriter, r *http.Request, profile Profile) bool
 	target := "/"
 	if r.URL.Path == "/complete" {
 		target = "/#current-step"
+	} else if r.URL.Path == "/profile/schedule" {
+		target = "/#path-title"
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 	return true

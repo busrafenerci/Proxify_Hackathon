@@ -25,6 +25,7 @@ type Profile struct {
 	CVSkills    []string
 	Goal        string
 	Language    string
+	Schedule    studySchedule
 	Required    []string
 	Done        map[string]bool
 }
