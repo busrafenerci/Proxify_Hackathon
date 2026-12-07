@@ -34,7 +34,7 @@ small,.muted{color:#485c4d}.next{background:#e9f2e4;border-radius:.6rem;padding:
 <div>
 <section class="panel assessment" id="assessment" aria-labelledby="assessment-title">
   <h2 id="assessment-title">Find your level</h2>
-  <p class="muted">Choose a language and answer three AI-generated questions for a starting estimate.</p>
+  <p class="muted">Choose a language. Each answer guides the next question and your starting level.</p>
   <form method="post" action="/assessment/start" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Generating questions…'">
     <label for="language">Language</label>
     <select name="language" id="language">
@@ -44,19 +44,21 @@ small,.muted{color:#485c4d}.next{background:#e9f2e4;border-radius:.6rem;padding:
   </form>
   {{if .AssessmentStatus}}<p role="status">{{.AssessmentStatus}}</p>{{end}}
   {{with .Quiz}}
-  <form method="post" action="/assessment/grade">
+  <form id="question" method="post" action="/assessment/grade">
     <h3>{{.Language}} assessment</h3>
+    <p class="muted">Question {{.Number}} · {{.StageLabel}}</p>
     <input type="hidden" name="quiz" value="{{.ID}}">
-    {{range $index, $question := .Questions}}
+    <input type="hidden" name="stage" value="{{.Stage}}">
+    {{with .Question}}
     <fieldset>
-      <legend>{{$question.Prompt}}</legend>
-      {{range $option, $text := $question.Options}}
-      <label class="question-options"><input type="radio" name="q{{$index}}" value="{{$option}}" required> {{$text}}</label>
+      <legend>{{.Prompt}}</legend>
+      {{range $option, $text := .Options}}
+      <label class="question-options"><input type="radio" name="answer" value="{{$option}}" required> {{$text}}</label>
       {{end}}
-      <label><input type="radio" name="q{{$index}}" value="-1"> I’m not sure</label>
+      <label><input type="radio" name="answer" value="-1"> I’m not sure</label>
     </fieldset>
     {{end}}
-    <button>Check my level</button>
+    <button>Continue</button>
   </form>
   {{end}}
   {{if .Results}}
@@ -66,17 +68,24 @@ small,.muted{color:#485c4d}.next{background:#e9f2e4;border-radius:.6rem;padding:
 </section>
 <section class="panel" aria-labelledby="profile-title">
   <h2 id="profile-title">Skill profile</h2>
+  <form method="post" action="/profile/cv" enctype="multipart/form-data">
+    <label for="cv">Import skills from a CV (optional)</label>
+    <small id="cv-help">Text-based PDF or TXT, up to 4 MB. Only detected skill names are saved.</small>
+    <input type="file" id="cv" name="cv" accept=".pdf,.txt" aria-describedby="cv-help" required>
+    <button>Find skills in CV</button>
+  </form>
+  {{if .CVStatus}}<p role="status">{{.CVStatus}}</p>{{end}}
+  {{if .Profile.CVSkills}}
+  <h3>Skills mentioned in your CV</h3>
+  <p class="muted">Choose a language above to estimate your level.</p>
+  <ul>{{range .Profile.CVSkills}}<li>{{.}}</li>{{end}}</ul>
+  {{end}}
   <form method="post" action="/profile">
-    <label for="experience">Experience</label>
-    <textarea name="experience" id="experience" rows="2">{{.Profile.Experience}}</textarea>
     <label for="goal">Goal</label>
-    <textarea name="goal" id="goal" rows="2" required>{{.Profile.Goal}}</textarea>
-    <label for="required">Target skills</label>
-    <small id="targets">Add or remove one skill per line. The plan adds prerequisites from the skill graph.</small>
-    <textarea name="required" id="required" rows="3" aria-describedby="targets">{{.Required}}</textarea>
+    <small id="goal-help">Include a language or technology you want to learn.</small>
+    <textarea name="goal" id="goal" rows="2" aria-describedby="goal-help" required>{{.Profile.Goal}}</textarea>
     <div class="actions">
-      <button>Save and update path</button>
-      <button class="secondary" name="action" value="suggest">Find skills in goal</button>
+      <button>Update learning path</button>
     </div>
   </form>
 </section>

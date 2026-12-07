@@ -6,8 +6,9 @@ Test your starting level with AI-generated programming questions and get a pract
 
 Full description
 SkillBridge starts with an AI-generated assessment for the developer's chosen
-language. The answers give a starting level, which shapes the depth of the
-learning path. The developer can request a fresh set of questions. SkillBridge uses
+language. The learner sees one question at a time and the next question depends
+on their answer. The result shapes the depth of the learning path. A CV import
+can suggest skills while the assessment determines their level. SkillBridge uses
 the Proxify skill graph to identify missing prerequisites and build an ordered
 learning path with estimated times. Developers can edit the target skills, mark
 steps complete and keep their progress when they change the plan.

@@ -54,3 +54,14 @@
 - **Why** Learners can retake the quiz and see the resulting level reflected in the path. The score is a placement estimate.
 - **Agent's role** The participant specified the assessment workflow. Codex implemented and tested it.
 - **Commits** Find with `git log --grep="Decision: D4" --oneline`.
+
+### D5. Reveal one question at a time and import skills from a CV
+
+- **When** Day 4
+- **Area** Assessment and onboarding
+- **Context** The participant wanted the next question to depend on the learner's answer and wanted to replace the free-text profile.
+- **Options considered** Keep a fixed-length quiz or end the assessment once there is enough evidence. Let users type their experience or extract skill mentions from an optional CV.
+- **Choice** Advance when an answer is correct, check a missed foundations question once, and end after a missed intermediate question. Parse text-based PDF or TXT CVs locally and keep detected names as context for the coach.
+- **Why** Learners answer at most three questions, and a CV contributes context without assigning a proficiency level.
+- **Agent's role** Codex implemented the participant's flow and used synthetic CV content for verification.
+- **Commits** Find with `git log --grep="Decision: D5" --oneline`.

@@ -4,11 +4,11 @@ SkillBridge estimates a developer's starting level from an AI-generated assessme
 
 ## Run locally
 
-Install Go 1.23 or later. Run `go run .` from this directory and open http://127.0.0.1:8080. No external Go packages are required. Run `go test ./...` to verify planning against the official graph.
+Install Go 1.23 or later. Run `go run .` from this directory and open http://127.0.0.1:8080. Go fetches the pinned PDF text reader on the first build. Run `go test ./...` to verify planning, adaptive placement, and CV parsing.
 
-This prototype keeps one local profile in `profile.json`. Select a language and answer three AI-generated questions. Before showing the questions, a separate model call solves them without seeing the proposed answer key. The server discards the set if the two answers disagree. The server uses the resulting placement to set the depth of the corresponding learning step. A short quiz provides a starting estimate. Repeat it to update the estimate. Each request rotates language topics and the server rejects repeats among the last nine question prompts for that language in the running instance.
+This prototype keeps one local profile in `profile.json`. Select a language and answer one question at a time. A correct foundations answer unlocks intermediate, and a correct intermediate answer unlocks advanced. A missed foundations answer opens a second foundations question and then ends the assessment. A missed intermediate answer ends the assessment at beginner. Before showing the questions, a separate model call solves them without seeing the proposed answer key. The server discards the set if the answers disagree. The short quiz provides a starting estimate that shapes the relevant step in the learning path.
 
-Use **Find skills in goal** to match terms from your goal against the official Proxify graph. Edit target skills in the form and save. The graph supplies prerequisites. When you change the targets, existing completion records for the same skills stay available.
+You can import a text-based PDF or UTF-8 TXT CV (up to 4 MB). The server extracts text locally, matches it against the Proxify skill graph, and keeps only detected skill names. Scanned PDFs require OCR before import. Only assessment answers set a level. Editing the goal updates target skills from the graph and preserves existing completion records for matching skills.
 
 ## Configure the AI coach
 
@@ -31,9 +31,9 @@ go run .
 
 | Time | On screen |
 |---|---|
-| 0:00–0:45 | Select Golang and generate questions. Answer them and show how the estimated level updates the path. |
-| 0:45–1:30 | Generate another set and show that the questions change. Point out that the graph adds API before REST API. |
-| 1:30–2:15 | Show the ordered path. Mark the first step complete, add Docker to the targets, and show the saved completion and next step. |
+| 0:00–0:45 | Import a synthetic CV and show detected skills. Select Golang and generate the assessment. |
+| 0:45–1:30 | Answer the foundations question and show how the next question replaces it. Show the saved level and how it changes the path. |
+| 1:30–2:15 | Ask the coach to adapt the next exercise. Mark the first step complete and show the next step. |
 | 2:15–2:50 | With the provider unavailable, request an assessment. Show that the saved level, plan, and progress remain available. |
 
-For the hero example, the sample profile mentions a pytest case for a blank CSV field. An illustrative adaptation would port that case to a Go table-driven test and verify that the reported error contains the row number. Show the actual provider response in the recording.
+For the hero example, import a synthetic CV that mentions Python and SQL, then show the actual coach response for the default Go CSV validation goal.

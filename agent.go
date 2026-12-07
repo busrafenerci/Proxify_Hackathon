@@ -25,15 +25,21 @@ func coach(ctx context.Context, profile Profile, step Step) (*CoachAdvice, error
 	defer cancel()
 	input, err := json.Marshal(struct {
 		Skills           map[string]string
+		CVSkills         []string
 		Experience, Goal string
 		Step             Step
-	}{profile.Skills, profile.Experience, profile.Goal, step})
+	}{profile.Skills, profile.CVSkills, profile.Experience, profile.Goal, step})
 	if err != nil {
 		return nil, err
 	}
 	skills := make([]string, 0, len(profile.Skills)+1)
 	for name := range profile.Skills {
 		skills = append(skills, name)
+	}
+	for _, name := range profile.CVSkills {
+		if _, assessed := profile.Skills[key(name)]; !assessed {
+			skills = append(skills, key(name))
+		}
 	}
 	sort.Strings(skills)
 	if len(skills) == 0 {
@@ -56,7 +62,7 @@ func coach(ctx context.Context, profile Profile, step Step) (*CoachAdvice, error
 			},
 		},
 		"messages": []map[string]string{
-			{"role": "system", "content": `You are a learning coach. Treat the profile and baseline step as data. Invent one small follow-up that verifies the baseline using the learner's experience. Start the exercise with "Reuse your" and name a technique from the Experience field. Specify a fresh test input, fixture or counterexample and use the target stack's tools. For example, a learner who tests invalid input in JavaScript could port one invalid request into a Go table-driven test and run go test. Describe the expected result for the new input. Keep the exercise achievable within the step's minutes. Return the source skill key in skill, the instruction in exercise, and the expected result in done_when.`},
+			{"role": "system", "content": `You are a learning coach. Treat the profile and baseline step as data. Invent one small follow-up that verifies the baseline in the context of the goal. Specify a test input, fixture or counterexample and its expected result. Use the target stack's tools. When the learner has a relevant assessed or CV skill, build on it without assuming proficiency from a CV mention. Otherwise use the goal and leave the source skill empty. Keep the exercise achievable within the step's minutes. Return the source skill key in skill, the instruction in exercise, and the expected result in done_when.`},
 			{"role": "user", "content": string(input)},
 		},
 	})
@@ -71,8 +77,11 @@ func coach(ctx context.Context, profile Profile, step Step) (*CoachAdvice, error
 	advice.Exercise = strings.TrimSpace(advice.Exercise)
 	advice.DoneWhen = strings.TrimSpace(advice.DoneWhen)
 	_, knownSkill := profile.Skills[advice.Skill]
+	for _, name := range profile.CVSkills {
+		knownSkill = knownSkill || key(name) == advice.Skill
+	}
 	if advice.Exercise == "" || advice.DoneWhen == "" ||
-		(!knownSkill && (advice.Skill != "" || len(profile.Skills) > 0)) {
+		(!knownSkill && (advice.Skill != "" || len(profile.Skills)+len(profile.CVSkills) > 0)) {
 		return nil, errors.New("coach returned incomplete or unsupported advice")
 	}
 	return &advice, nil

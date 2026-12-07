@@ -22,6 +22,7 @@ type Profile struct {
 	Skills      map[string]string
 	Assessments map[string]assessmentResult
 	Experience  string
+	CVSkills    []string
 	Goal        string
 	Required    []string
 	Done        map[string]bool

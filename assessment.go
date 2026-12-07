@@ -34,13 +34,52 @@ var quizTopics = map[string][3][3]string{
 }
 
 type assessmentResult struct {
-	Score int
-	Level string
+	Score, Answered int
+	Level           string
 }
 
+const (
+	basicQuestion = iota
+	intermediateQuestion
+	advancedQuestion
+	confirmBasicQuestion
+	questionCount
+)
+
 type quiz struct {
-	ID, Language string
-	Questions    []quizQuestion
+	ID, Language           string
+	Questions              []quizQuestion
+	Stage, Score, Answered int
+}
+
+func (q quiz) Question() quizQuestion { return q.Questions[q.Stage] }
+
+func (q quiz) Number() int { return q.Answered + 1 }
+
+func (q quiz) StageLabel() string {
+	return [questionCount]string{"Foundations", "Intermediate", "Advanced", "Foundations check"}[q.Stage]
+}
+
+func (q *quiz) answer(correct bool) (assessmentResult, bool) {
+	q.Answered++
+	if correct {
+		q.Score++
+	}
+	switch q.Stage {
+	case basicQuestion:
+		q.Stage = confirmBasicQuestion
+		if correct {
+			q.Stage = intermediateQuestion
+		}
+		return assessmentResult{}, false
+	case intermediateQuestion:
+		if correct {
+			q.Stage = advancedQuestion
+			return assessmentResult{}, false
+		}
+	}
+	level := [4]string{"foundations", "beginner", "intermediate", "advanced"}[q.Score]
+	return assessmentResult{Score: q.Score, Answered: q.Answered, Level: level}, true
 }
 
 type quizQuestion struct {
@@ -53,6 +92,8 @@ func generateQuiz(ctx context.Context, language string, recent []string, topicSe
 	ctx, cancel := context.WithTimeout(ctx, 75*time.Second)
 	defer cancel()
 	text := map[string]string{"type": "string"}
+	topics := quizTopics[language]
+	facts := [questionCount]string{topics[topicSet][0], topics[topicSet][1], topics[topicSet][2], topics[(topicSet+1)%len(topics)][0]}
 	item := map[string]any{
 		"type": "object", "additionalProperties": false,
 		"required":   []string{"a_question", "b_correct_answer", "c_wrong_answer", "d_wrong_answer"},
@@ -64,14 +105,14 @@ func generateQuiz(ctx context.Context, language string, recent []string, topicSe
 			"json_schema": map[string]any{"name": "placement_quiz", "strict": true, "schema": map[string]any{
 				"type": "object", "additionalProperties": false, "required": []string{"questions"},
 				"properties": map[string]any{"questions": map[string]any{
-					"type": "array", "minItems": 3, "maxItems": 3, "items": item,
+					"type": "array", "minItems": questionCount, "maxItems": questionCount, "items": item,
 				}},
 			}},
 		},
 		"messages": []map[string]string{
-			{"role": "system", "content": `Write three short programming questions in English for the requested language. Use the supplied facts as ground truth for the correct choices. Write a concrete scenario or snippet that applies each fact. Return the FULL text of each answer choice in its own field. For example: {"a_question":"What does Ruby's puts method do?","b_correct_answer":"Prints text followed by a newline","c_wrong_answer":"Reads the next line of input","d_wrong_answer":"Converts text to a number"}. The app displays the option fields verbatim. Answer choices must be actual text or code, never A, B, C or option numbers. Use only concepts from the requested language.`},
-			{"role": "user", "content": fmt.Sprintf("Language: %s. Question 1 must test %s. Question 2 must test %s. Question 3 must test %s. Scenario inspiration: %s.",
-				language, quizTopics[language][topicSet][0], quizTopics[language][topicSet][1], quizTopics[language][topicSet][2],
+			{"role": "system", "content": `Write four short programming questions in English for the requested language. The first and last are foundational, the second intermediate, the third advanced. Use the supplied facts as ground truth. Include a concrete example and three distinct full answer choices. For example: {"a_question":"What does Ruby's puts method do?","b_correct_answer":"Prints text followed by a newline","c_wrong_answer":"Reads the next line of input","d_wrong_answer":"Converts text to a number"}. Keep each question under 35 words and answer choices under 12 words where possible.`},
+			{"role": "user", "content": fmt.Sprintf("Language: %s. Question 1 must test %s. Question 2 must test %s. Question 3 must test %s. Question 4 must test %s. Scenario inspiration: %s.",
+				language, facts[0], facts[1], facts[2], facts[3],
 				exerciseContexts[mathrand.IntN(len(exerciseContexts))])},
 		},
 	})
@@ -89,8 +130,8 @@ func generateQuiz(ctx context.Context, language string, recent []string, topicSe
 	if err := requestModel(ctx, body, &response); err != nil {
 		return nil, err
 	}
-	if len(response.Questions) != 3 {
-		return nil, fmt.Errorf("%w: expected exactly three questions", errInvalidQuiz)
+	if len(response.Questions) != questionCount {
+		return nil, fmt.Errorf("%w: expected exactly %d questions", errInvalidQuiz, questionCount)
 	}
 	var id [16]byte
 	if _, err := rand.Read(id[:]); err != nil {
@@ -121,13 +162,13 @@ func generateQuiz(ctx context.Context, language string, recent []string, topicSe
 		options[0], options[correct] = options[correct], options[0]
 		result.Questions = append(result.Questions, quizQuestion{prompt, options, correct})
 	}
-	if err := verifyQuiz(ctx, result, quizTopics[language][topicSet]); err != nil {
+	if err := verifyQuiz(ctx, result, facts); err != nil {
 		return nil, err
 	}
 	return result, nil
 }
 
-func verifyQuiz(ctx context.Context, questions *quiz, facts [3]string) error {
+func verifyQuiz(ctx context.Context, questions *quiz, facts [questionCount]string) error {
 	type unscoredQuestion struct {
 		Prompt  string
 		Options []string
@@ -155,7 +196,7 @@ func verifyQuiz(ctx context.Context, questions *quiz, facts [3]string) error {
 			}},
 		},
 		"messages": []map[string]string{
-			{"role": "system", "content": "Solve three programming questions independently. For each one copy the full text of the only correct option. Return INVALID_QUESTION when multiple choices are correct, every choice is wrong, or the question is ambiguous."},
+			{"role": "system", "content": "Solve each programming question independently. For each one copy the full text of the only correct option. Return INVALID_QUESTION when multiple choices are correct, every choice is wrong, or the question is ambiguous."},
 			{"role": "user", "content": "Language: " + questions.Language + ". Reference facts: " + strings.Join(facts[:], " | ") + ". Questions: " + string(payload)},
 		},
 	})
@@ -253,28 +294,29 @@ func (a *app) gradeQuiz(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	quiz := a.quiz
-	if quiz == nil || quiz.ID != r.FormValue("quiz") {
+	if quiz == nil || quiz.ID != r.FormValue("quiz") || strconv.Itoa(quiz.Stage) != r.FormValue("stage") {
 		http.Redirect(w, r, "/#assessment", http.StatusSeeOther)
 		return
 	}
-	score := 0
-	for index, question := range quiz.Questions {
-		answer, err := strconv.Atoi(r.FormValue(fmt.Sprintf("q%d", index)))
-		if err != nil || answer < -1 || answer >= len(question.Options) {
-			http.Error(w, "Answer each question before submitting.", http.StatusBadRequest)
-			return
-		}
-		if answer == question.Correct {
-			score++
-		}
+	question := quiz.Question()
+	answer, err := strconv.Atoi(r.FormValue("answer"))
+	if err != nil || answer < -1 || answer >= len(question.Options) {
+		http.Error(w, "Select an answer before continuing.", http.StatusBadRequest)
+		return
 	}
-	level := []string{"foundations", "beginner", "intermediate", "advanced"}[score]
+	next := *quiz
+	result, finished := next.answer(answer == question.Correct)
+	if !finished {
+		a.quiz = &next
+		http.Redirect(w, r, "/#question", http.StatusSeeOther)
+		return
+	}
 	profile := a.profile
 	profile.Assessments = make(map[string]assessmentResult, len(a.profile.Assessments)+1)
 	for language, result := range a.profile.Assessments {
 		profile.Assessments[language] = result
 	}
-	profile.Assessments[key(quiz.Language)] = assessmentResult{score, level}
+	profile.Assessments[key(quiz.Language)] = result
 	profile.Skills = assessedSkills(profile.Assessments)
 	if a.save(w, r, profile) {
 		a.quiz = nil

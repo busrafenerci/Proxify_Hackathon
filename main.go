@@ -41,10 +41,9 @@ func main() {
 	}
 	a := app{graph: newGraph(skills), page: template.Must(template.New("index").Parse(indexHTML))}
 	a.profile = Profile{
-		Experience: "In Python I validate CSV rows with pytest cases for blank required fields. In SQL I use row counts to check data quality.",
-		Goal:       "Build a Go service that validates CSV data and reports invalid rows.",
-		Required:   []string{"Golang", "REST API", "Automation Testing"},
-		Done:       make(map[string]bool),
+		Goal:     "Build a Go service that validates CSV data and reports invalid rows.",
+		Required: []string{"Golang", "REST API", "Automation Testing"},
+		Done:     make(map[string]bool),
 	}
 	data, err := os.ReadFile(profileFile)
 	switch {
@@ -62,6 +61,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", a.show)
 	mux.HandleFunc("POST /profile", a.update)
+	mux.HandleFunc("POST /profile/cv", a.importCV)
 	mux.HandleFunc("POST /complete", a.complete)
 	mux.HandleFunc("POST /coach", a.show)
 	mux.HandleFunc("POST /assessment/start", a.startQuiz)
@@ -87,20 +87,27 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, assessmentStatus st
 	a.mu.Unlock()
 	view := struct {
 		Profile                            Profile
-		Required, Status, AssessmentStatus string
+		Status, AssessmentStatus, CVStatus string
 		Results, Languages                 []string
 		Quiz                               *quiz
 		Advice                             *CoachAdvice
 		Steps                              []Step
 		Next                               *Step
 		Completed, Minutes                 int
-	}{Profile: profile, Steps: steps, Required: strings.Join(profile.Required, "\n"),
+	}{Profile: profile, Steps: steps,
 		Quiz: activeQuiz, Languages: assessmentLanguages, AssessmentStatus: assessmentStatus}
+	if r.URL.Path == "/profile/cv" {
+		view.CVStatus, view.AssessmentStatus = view.AssessmentStatus, ""
+	}
 	for name, result := range profile.Assessments {
 		if skill, ok := a.graph.byName[name]; ok {
 			name = skill.Name
 		}
-		view.Results = append(view.Results, fmt.Sprintf("%s · %s · %d/3", name, result.Level, result.Score))
+		answered := result.Answered
+		if answered == 0 {
+			answered = 3
+		}
+		view.Results = append(view.Results, fmt.Sprintf("%s · %s · %d/%d", name, result.Level, result.Score, answered))
 	}
 	sort.Strings(view.Results)
 	for i := range steps {
@@ -148,23 +155,13 @@ func (a *app) update(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Enter a learning goal.", http.StatusBadRequest)
 		return
 	}
-	var required []string
-	for _, line := range strings.Split(r.FormValue("required"), "\n") {
-		if name := strings.TrimSpace(line); name != "" {
-			required = append(required, name)
-		}
-	}
-	if r.FormValue("action") == "suggest" {
-		if suggestions := a.graph.suggest(goal); len(suggestions) > 0 {
-			required = suggestions
-		}
-	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	profile := a.profile
-	profile.Experience = strings.TrimSpace(r.FormValue("experience"))
-	profile.Goal = goal
-	profile.Required = required
+	if profile.Goal != goal {
+		profile.Goal = goal
+		profile.Required = a.graph.suggest(goal)
+	}
 	a.save(w, r, profile)
 }
 
