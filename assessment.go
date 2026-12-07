@@ -20,11 +20,15 @@ var exerciseContexts = []string{"a booking app", "an inventory import", "a weath
 var errInvalidQuiz = errors.New("model returned an invalid assessment")
 
 var quizTopics = map[string][3][3]string{
-	"Golang":     {{"zero values", "slice append", "channel close"}, {"range indexes", "map lookup", "pointer receiver method sets"}, {"type conversion", "defer evaluation", "interface containing a typed nil"}},
+	"Golang": {{"zero values (an uninitialized int is 0)", "slice append (s = append(s, x) keeps the returned slice)", "channel close (sending to a closed channel panics; receiving from a closed drained channel yields zero and false)"},
+		{"range indexes (a single slice range variable receives indexes)", "map lookup (v, ok := m[k] distinguishes absent keys)", "pointer receiver method sets (a value of type T does not implement an interface requiring a method declared on *T)"},
+		{"type conversion (converting 3.9 stored in a float64 variable to int truncates to 3)", "defer evaluation (deferred call arguments are evaluated when defer executes)", "interface containing a typed nil (an interface containing a nil *T is not itself nil)"}},
 	"Java":       {{"integer division", "string equality", "generic wildcards"}, {"array indexing", "exception handling", "overload resolution"}, {"boolean operators", "HashMap keys", "stream laziness"}},
 	"JavaScript": {{"strict equality", "array mapping", "promise microtasks"}, {"string interpolation", "closure scope", "async error propagation"}, {"array indexing", "object spread", "prototype lookup"}},
 	"Kotlin":     {{"val and var", "safe calls", "coroutine cancellation"}, {"string templates", "data class copy", "sealed types"}, {"range bounds", "collection mapping", "extension resolution"}},
-	"Python":     {{"list indexing", "mutable defaults", "generator exhaustion"}, {"string slicing", "dictionary lookup", "context managers"}, {"integer division", "list comprehensions", "closure late binding"}},
+	"Python": {{"list indexing (index -1 reads the last item of a nonempty list)", "mutable defaults (the same default list is reused across calls)", "generator exhaustion (iterating an exhausted generator again produces no items)"},
+		{"string slicing (the end index is excluded)", "dictionary lookup (dict.get(key, default) returns the default for a missing key)", "context managers (with calls __exit__ when the block ends)"},
+		{"integer division (negative results floor toward negative infinity)", "list comprehensions (the expression before for produces each output item)", "closure late binding (closures over the same loop variable share its final value unless each value is captured separately)"}},
 	"SQL":        {{"WHERE", "LEFT JOIN", "ROW_NUMBER"}, {"ORDER BY", "GROUP BY", "NOT IN with NULL"}, {"SELECT DISTINCT", "HAVING", "correlated subqueries"}},
 	"TypeScript": {{"type annotations", "union narrowing", "conditional types"}, {"optional properties", "generic functions", "discriminated unions"}, {"literal types", "readonly properties", "mapped types"}},
 }
@@ -65,10 +69,10 @@ func generateQuiz(ctx context.Context, language string, recent []string, topicSe
 			}},
 		},
 		"messages": []map[string]string{
-			{"role": "system", "content": `Write three short programming questions in English for the requested language. Order them introductory, intermediate, advanced. Include enough context to answer each question. Return the FULL text of each answer choice in its own field. For example: {"a_question":"What does Ruby's puts method do?","b_correct_answer":"Prints text followed by a newline","c_wrong_answer":"Reads the next line of input","d_wrong_answer":"Converts text to a number"}. The app displays the option fields verbatim. Answer choices must be actual text or code, never A, B, C or option numbers. Vary the concepts and scenarios. Use only concepts from the requested language.`},
-			{"role": "user", "content": fmt.Sprintf("Language: %s. Question 1 must test %s. Question 2 must test %s. Question 3 must test %s. Scenario inspiration: %s. Avoid these previous prompts: %s",
+			{"role": "system", "content": `Write three short programming questions in English for the requested language. Use the supplied facts as ground truth for the correct choices. Write a concrete scenario or snippet that applies each fact. Return the FULL text of each answer choice in its own field. For example: {"a_question":"What does Ruby's puts method do?","b_correct_answer":"Prints text followed by a newline","c_wrong_answer":"Reads the next line of input","d_wrong_answer":"Converts text to a number"}. The app displays the option fields verbatim. Answer choices must be actual text or code, never A, B, C or option numbers. Use only concepts from the requested language.`},
+			{"role": "user", "content": fmt.Sprintf("Language: %s. Question 1 must test %s. Question 2 must test %s. Question 3 must test %s. Scenario inspiration: %s.",
 				language, quizTopics[language][topicSet][0], quizTopics[language][topicSet][1], quizTopics[language][topicSet][2],
-				exerciseContexts[mathrand.IntN(len(exerciseContexts))], strings.Join(recent, " | "))},
+				exerciseContexts[mathrand.IntN(len(exerciseContexts))])},
 		},
 	})
 	if err != nil {
